@@ -45,11 +45,12 @@ Silica is not a wrapper around the game's JSON-UI and not a web view: it lays ou
 
 ```text
 Silica/
+├── CMakeLists.txt         build script (CMake)
+├── CMakePresets.json      clang-cl + Ninja presets
 ├── include/silica/        public headers (Silica.h, Widget.h, UICompiler.h ...)
 ├── src/                   static library implementation
 ├── tests/                 host tests (parser, fallback loading, etc.)
-├── build.bat              build the static library and run the tests
-├── dist/Silica.lib        build output
+├── build/Silica.lib       build output
 └── SilicaTest/            reference mod: sample interface and host integration
 ```
 
@@ -58,35 +59,58 @@ Silica/
 | Item | Requirement |
 | --- | --- |
 | OS | Windows 10 / 11 x64 |
-| Build environment | Visual Studio 2022 Build Tools + LLVM (clang-cl), MSVC ABI |
+| Build tools | CMake 3.25+, Ninja, Visual Studio 2022 Build Tools (C++ toolchain) and LLVM (clang-cl) |
 | Language standard | C++20 |
 | Runtime library | Dynamic (`/MD`) |
-| SDK | LeviLamina client SDK headers (`ll/api/...`, `mc/...`) and the xmake package cache used by the scripts |
+| SDK | LeviLamina client SDK headers (`ll/api/...`, `mc/...`) plus the xmake package cache that provides their transitive headers |
 | Game | Minecraft Bedrock client with a working LeviLamina installation (to run the sample mod) |
 
 ## Build
 
-From the repository root:
+`CMakeLists.txt` builds the static library, the host tests, and the reference mod; there are no hand-written build scripts. From an **x64 Native Tools Command Prompt for VS 2022** (or any shell where `vcvars64` has been loaded), point CMake at the three dependency directories:
 
 ```bat
-build.bat
+set SILICA_LEVILAMINA_DIR=D:\path\to\LeviLamina
+set SILICA_LL_SDK_DIR=D:\path\to\LlSdkBuild
+set SILICA_XMAKE_PACKAGES_DIR=%LOCALAPPDATA%\.xmake\packages
+
+cmake --preset windows-clang-cl
+cmake --build --preset windows-clang-cl
+ctest --preset windows-clang-cl
 ```
 
-The script compiles the framework with clang-cl, archives `dist\Silica.lib`, runs the parser and file-fallback host tests, and checks the exported symbols. `BUILD PASS` means the build succeeded.
+The library is written to `build\Silica.lib`; `ctest` runs the parser and file-fallback tests. `clang-cl` is looked up on `PATH` (the LLVM bundled with VS or a standalone install); add `...\VC\Tools\Llvm\x64\bin` to `PATH` if it is missing.
+
+To avoid exporting the variables every time, create a git-ignored `CMakeUserPresets.json` in the repository root:
+
+```json
+{
+  "version": 6,
+  "include": ["CMakePresets.json"],
+  "configurePresets": [
+    {
+      "name": "local",
+      "inherits": "windows-clang-cl",
+      "cacheVariables": {
+        "SILICA_LEVILAMINA_DIR": "D:/path/to/LeviLamina",
+        "SILICA_LL_SDK_DIR": "D:/path/to/LlSdkBuild",
+        "SILICA_XMAKE_PACKAGES_DIR": "D:/path/to/.xmake/packages"
+      }
+    }
+  ]
+}
+```
+
+Then use `cmake --preset local`, `cmake --build --preset local`, and `ctest --preset local`.
+
+The reference mod is not built by default. Enable it to get a packaged copy in `build\dist\SilicaTest\` (DLL, `manifest.json`, and `ui`):
 
 ```bat
-SilicaTest\build.bat
+cmake --preset windows-clang-cl -DSILICA_BUILD_SILICATEST=ON
+cmake --build --preset windows-clang-cl
 ```
 
-builds the framework first, then compiles, links, and packages the sample mod into `SilicaTest\dist\SilicaTest\`. Copy that directory into `<instance>/mods/SilicaTest/`, start the game, and press `P` in a world to open the panel.
-
-`build.bat` locates Visual Studio 2022 automatically: it tries an existing `VCINSTALLDIR` / `VSINSTALLDIR`, then `vswhere.exe`, then the standard install paths, and uses the LLVM bundled with VS for clang-cl. If Visual Studio lives in a non-standard location, create `local.build.bat` next to the script (git-ignored) containing:
-
-```bat
-set "SILICA_VS_ROOT=D:\DevTools\VSBuildTools2022"
-```
-
-`SILICA_LLVM_BIN` overrides the folder containing clang-cl. The LeviLamina SDK and xmake package cache paths are still set through `INC` and `PKG` at the top of the script.
+Copy that directory into `<instance>/mods/SilicaTest/`, start the game, and press `P` in a world to open the panel.
 
 The MSVC ABI and the runtime library settings must match between Silica and your mod; a mismatch crashes at load time or when widget pointers cross the boundary.
 

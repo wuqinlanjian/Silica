@@ -46,11 +46,12 @@ Silica 不是 JSON-UI 的封装，也不是网页视图：控件树由它自己�
 
 ```text
 Silica/
+├── CMakeLists.txt         构建脚本（CMake）
+├── CMakePresets.json      clang-cl + Ninja 预设
 ├── include/silica/        公开头文件（Silica.h、Widget.h、UICompiler.h …）
 ├── src/                   静态库实现
 ├── tests/                 宿主测试（解析器、回退加载等）
-├── build.bat              构建静态库并运行测试
-├── dist/Silica.lib        构建产物
+├── build/Silica.lib       构建产物
 └── SilicaTest/            参考模组：示例界面与宿主接入
 ```
 
@@ -59,35 +60,58 @@ Silica/
 | 项目 | 要求 |
 | --- | --- |
 | 操作系统 | Windows 10 / 11 x64 |
-| 编译环境 | Visual Studio 2022 Build Tools + LLVM（clang-cl），MSVC ABI |
+| 构建工具 | CMake 3.25+、Ninja、Visual Studio 2022 Build Tools（含 C++ 工具链）与 LLVM（clang-cl） |
 | 语言标准 | C++20 |
 | 运行库 | 动态运行库（`/MD`） |
-| SDK | LeviLamina 客户端 SDK 头文件（`ll/api/...`、`mc/...`），以及脚本使用的 xmake 包缓存 |
+| SDK | LeviLamina 客户端 SDK 头文件（`ll/api/...`、`mc/...`），以及提供其传递依赖的 xmake 包缓存 |
 | 游戏 | Minecraft 基岩版客户端与可用的 LeviLamina（运行示例模组时需要） |
 
 ## 构建
 
-在仓库根目录执行：
+`CMakeLists.txt` 统一构建静态库、宿主测试和参考模组，不再依赖手写脚本。先在 **x64 Native Tools Command Prompt for VS 2022**（或任何已加载 `vcvars64` 的终端）中把三个依赖目录告诉 CMake：
 
 ```bat
-build.bat
+set SILICA_LEVILAMINA_DIR=D:\path\to\LeviLamina
+set SILICA_LL_SDK_DIR=D:\path\to\LlSdkBuild
+set SILICA_XMAKE_PACKAGES_DIR=%LOCALAPPDATA%\.xmake\packages
+
+cmake --preset windows-clang-cl
+cmake --build --preset windows-clang-cl
+ctest --preset windows-clang-cl
 ```
 
-脚本用 clang-cl 编译框架、归档 `dist\Silica.lib`、运行解析器与文件回退测试，并检查导出符号。看到 `BUILD PASS` 即构建成功。
+构建产物为 `build\Silica.lib`；`ctest` 运行解析器与文件回退测试。`clang-cl` 默认从 `PATH` 查找（VS 自带 LLVM 或单独安装均可），找不到时把 `...\VC\Tools\Llvm\x64\bin` 加进 `PATH` 即可。
+
+不想每次设置环境变量时，在仓库根目录新建 `CMakeUserPresets.json`（已被 git 忽略），继承默认预设并填好本机路径：
+
+```json
+{
+  "version": 6,
+  "include": ["CMakePresets.json"],
+  "configurePresets": [
+    {
+      "name": "local",
+      "inherits": "windows-clang-cl",
+      "cacheVariables": {
+        "SILICA_LEVILAMINA_DIR": "D:/path/to/LeviLamina",
+        "SILICA_LL_SDK_DIR": "D:/path/to/LlSdkBuild",
+        "SILICA_XMAKE_PACKAGES_DIR": "D:/path/to/.xmake/packages"
+      }
+    }
+  ]
+}
+```
+
+之后改用 `cmake --preset local`、`cmake --build --preset local`、`ctest --preset local`。
+
+参考模组默认不构建，加上开关即可，产物落在 `build\dist\SilicaTest\`（DLL、`manifest.json` 与 `ui` 一起打包）：
 
 ```bat
-SilicaTest\build.bat
+cmake --preset windows-clang-cl -DSILICA_BUILD_SILICATEST=ON
+cmake --build --preset windows-clang-cl
 ```
 
-先构建框架，再编译、链接并打包示例模组到 `SilicaTest\dist\SilicaTest\`。把该目录复制到 `<实例>/mods/SilicaTest/`，进入世界后按 `P` 打开示例面板。
-
-`build.bat` 会自动定位 Visual Studio 2022：依次尝试已有的 `VCINSTALLDIR` / `VSINSTALLDIR`、`vswhere.exe` 和标准安装路径，clang-cl 默认取 VS 自带的 LLVM。若 VS 装在非标准位置，在脚本旁新建 `local.build.bat`（已被 git 忽略）并写入：
-
-```bat
-set "SILICA_VS_ROOT=D:\DevTools\VSBuildTools2022"
-```
-
-`SILICA_LLVM_BIN` 可单独指定 clang-cl 所在目录。LeviLamina SDK 与 xmake 包缓存的路径仍写在脚本开头的 `INC`、`PKG` 中。
+把该目录复制到 `<实例>/mods/SilicaTest/`，进入世界后按 `P` 打开示例面板。
 
 Silica 与模组必须使用相同的 MSVC ABI 和运行库设置，否则会在加载或跨边界传递控件指针时崩溃。
 

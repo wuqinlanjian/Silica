@@ -1,0 +1,40 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-clang-cl",
+      "displayName": "Windows x64 (clang-cl, Ninja)",
+      "description": "Reads SILICA_LEVILAMINA_DIR, SILICA_LL_SDK_DIR and SILICA_XMAKE_PACKAGES_DIR from the environment.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "SILICA_LEVILAMINA_DIR": "$env{SILICA_LEVILAMINA_DIR}",
+        "SILICA_LL_SDK_DIR": "$env{SILICA_LL_SDK_DIR}",
+        "SILICA_XMAKE_PACKAGES_DIR": "$env{SILICA_XMAKE_PACKAGES_DIR}"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-clang-cl",
+      "configurePreset": "windows-clang-cl"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-clang-cl",
+      "configurePreset": "windows-clang-cl",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

@@ -1,9 +1,16 @@
 # Build output
 /build/
+/build-*/
 /dist/
 /SilicaTest/build/
 /SilicaTest/dist/
 /site/
+
+# CMake
+/CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
 
 # Compiled artifacts
 *.obj
