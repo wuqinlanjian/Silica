@@ -1,12 +1,13 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <string>
 
 namespace silica {
 
-class SilicaLabel : public SilicaWidget {
+class SILICA_API SilicaLabel : public SilicaWidget {
 public:
     SilicaLabel();
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Panel.h"
 
 #include <functional>
@@ -7,7 +8,7 @@
 
 namespace silica {
 
-class SilicaButton : public SilicaPanel {
+class SILICA_API SilicaButton : public SilicaPanel {
 public:
     SilicaButton();
 

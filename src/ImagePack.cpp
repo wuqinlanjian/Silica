@@ -1,8 +1,10 @@
 #include "silica/ImagePack.h"
 
+#include "ImagePackRoot.h"
 #include "silica/Container.h"
 #include "silica/Image.h"
 #include "silica/Part.h"
+#include "silica/Version.h"
 #include "silica/Runtime.h"
 
 #include <cctype>
@@ -36,7 +38,7 @@ constexpr char kManifest[] = R"({
     "description": "Images packaged by the Silica UI toolkit",
     "name": "Silica Images",
     "uuid": "5a1b7c9e-64d3-4f18-9a02-3c8e7b2d5f41",
-    "version": [1, 0, 0],
+    "version": )" SILICA_VERSION_JSON R"(,
     "min_engine_version": [1, 21, 0]
   },
   "modules": [
@@ -44,7 +46,7 @@ constexpr char kManifest[] = R"({
       "description": "Silica generated textures",
       "type": "resources",
       "uuid": "c2d4e6f8-1a3b-4c5d-8e9f-0a1b2c3d4e5f",
-      "version": [1, 0, 0]
+      "version": )" SILICA_VERSION_JSON R"(
     }
   ]
 }
@@ -57,6 +59,7 @@ struct CacheEntry {
 };
 
 std::mutex                                  g_mutex;
+fs::path                                    g_packRoot;
 std::unordered_map<std::string, CacheEntry> g_cache;
 bool                                        g_rootMissingLogged = false;
 bool                                        g_packDirty         = false;
@@ -152,8 +155,7 @@ void refreshIfDirty() {
 }
 
 std::string importFile(fs::path const& file, std::uintmax_t size) {
-    std::string const root = runtime::RootPath();
-    if (root.empty()) {
+    if (g_packRoot.empty() || runtime::RootPath().empty()) {
         if (!g_rootMissingLogged) {
             g_rootMissingLogged = true;
             runtime::Log("silica: image import needs SetRootPath (the mod directory)");
@@ -161,7 +163,7 @@ std::string importFile(fs::path const& file, std::uintmax_t size) {
         return {};
     }
 
-    fs::path const packDir = toPath(root) / "resource_packs" / kPackFolder;
+    fs::path const packDir = g_packRoot / "resource_packs" / kPackFolder;
     std::error_code ec;
     fs::create_directories(packDir / "textures" / "silica", ec);
 
@@ -213,6 +215,11 @@ void warmWidget(WidgetPtr const& widget) {
 }
 
 } // namespace
+
+void SetPackRoot(fs::path const& root) {
+    std::lock_guard lock(g_mutex);
+    g_packRoot = root;
+}
 
 bool Resolve(std::string_view src, std::string& texturePath) {
     std::string_view file = src;

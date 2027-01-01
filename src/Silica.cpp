@@ -1,28 +1,11 @@
 #include "silica/Silica.h"
 
-#include <map>
+#include "ContextState.h"
+
 #include <mutex>
 #include <utility>
 
 namespace silica {
-namespace {
-
-struct LoadedUI {
-    std::string fallbackSource;
-    UIWidgetPtr root;
-};
-
-std::mutex& RegistryMutex() {
-    static std::mutex mutex;
-    return mutex;
-}
-
-std::map<std::string, LoadedUI>& Registry() {
-    static std::map<std::string, LoadedUI> registry;
-    return registry;
-}
-
-} // namespace
 
 void Silica::SetRootPath(std::string path) { runtime::SetRootPath(std::move(path)); }
 
@@ -35,22 +18,28 @@ void Silica::SetLogSink(runtime::LogSink sink) { runtime::SetLogSink(std::move(s
 UIWidgetPtr Silica::CompileFile(std::string const& filepath, std::string const& fallbackSource) {
     UIWidgetPtr root = UICompiler::CompileFile(filepath, fallbackSource);
 
-    std::lock_guard lock(RegistryMutex());
-    LoadedUI&       entry = Registry()[runtime::ResolvePath(filepath)];
-    entry.fallbackSource  = fallbackSource;
-    entry.root            = root;
+    auto& state = detail::current();
+    auto const key = runtime::ResolvePath(filepath);
+    UIWidgetPtr previous;
+    {
+        std::lock_guard lock(state.documentMutex);
+        previous = std::exchange(state.documents[key], root);
+    }
     return root;
 }
 
 UIWidgetPtr Silica::ReloadUI(std::string const& filepath) {
     std::string const key = runtime::ResolvePath(filepath);
 
+    auto& state = detail::current();
+    bool mounted;
     {
-        std::lock_guard lock(RegistryMutex());
-        if (Registry().find(key) == Registry().end()) {
-            runtime::Log("silica: ReloadUI('" + filepath + "') before CompileFile; nothing to replace");
-            return nullptr;
-        }
+        std::lock_guard lock(state.documentMutex);
+        mounted = state.documents.contains(key);
+    }
+    if (!mounted) {
+        runtime::Log("silica: ReloadUI('" + filepath + "') before CompileFile; nothing to replace");
+        return nullptr;
     }
 
     SilCompileResult fresh = UICompiler::CompileFile(filepath);
@@ -65,17 +54,18 @@ UIWidgetPtr Silica::ReloadUI(std::string const& filepath) {
         runtime::Log("silica: reload of '" + key + "' failed; keeping the previous tree");
     }
 
-    std::lock_guard lock(RegistryMutex());
-    LoadedUI&       entry = Registry()[key];
-    if (replacement) entry.root = std::move(replacement);
-    return entry.root;
+    std::lock_guard lock(state.documentMutex);
+    auto& root = state.documents.at(key);
+    if (replacement) root.swap(replacement);
+    return root;
 }
 
 UIWidgetPtr Silica::CurrentUI(std::string const& filepath) {
     std::string const key = runtime::ResolvePath(filepath);
-    std::lock_guard   lock(RegistryMutex());
-    auto const        it = Registry().find(key);
-    return it == Registry().end() ? nullptr : it->second.root;
+    auto& state = detail::current();
+    std::lock_guard lock(state.documentMutex);
+    auto const it = state.documents.find(key);
+    return it == state.documents.end() ? nullptr : it->second;
 }
 
 } // namespace silica

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <string>
@@ -17,7 +18,7 @@ namespace silica {
 //         Part { anchor: left; width: 40; height: 20; radius: 10; background: #333; when: "!checked"; }
 //         Part { anchor: left; width: 40; height: 20; radius: 10; background: #498FC3; when: "checked"; }
 //     }
-class SilicaPart : public SilicaWidget {
+class SILICA_API SilicaPart : public SilicaWidget {
 public:
     enum class Anchor {
         Fill,

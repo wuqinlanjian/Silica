@@ -1,6 +1,6 @@
 // Host-side test for the file-loading layer: root-relative resolution, the
 // embedded fallback for missing/broken documents, and ReloadUI. It never talks
-// to the game, so the renderer entry points are stubbed out below.
+// to the game: it imports the host DLL with a stub renderer.
 
 #include "silica/Silica.h"
 #include "silica/Runtime.h"
@@ -30,99 +30,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-namespace silica {
-
-Font* ResolveFont(MinecraftUIRenderContext&, std::string_view) { return nullptr; }
-
-float TextWidth(MinecraftUIRenderContext&, std::string_view, float, std::string_view) { return 0.f; }
-
-void FillRect(MinecraftUIRenderContext&, float, float, float, float, Color) {}
-
-void DrawFrame(MinecraftUIRenderContext&, float, float, float, float, Color, float) {}
-
-void FillRoundRect(MinecraftUIRenderContext&, float, float, float, float, float, Color) {}
-
-void DrawRoundFrame(MinecraftUIRenderContext&, float, float, float, float, float, Color, float) {}
-
-void FillGradientRect(MinecraftUIRenderContext&, float, float, float, float, Color, Color, bool) {}
-
-void FillRoundGradientRect(
-    MinecraftUIRenderContext&,
-    float,
-    float,
-    float,
-    float,
-    float,
-    Color,
-    Color,
-    bool
-) {}
-
-void FillLinearGradient(MinecraftUIRenderContext&, float, float, float, float, GradientSpec const&) {}
-
-void FillRoundLinearGradient(
-    MinecraftUIRenderContext&,
-    float,
-    float,
-    float,
-    float,
-    float,
-    GradientSpec const&
-) {}
-
-void DrawShadow(MinecraftUIRenderContext&, float, float, float, float, float, ShadowSpec const&, float) {}
-
-bool DrawNineSlice(
-    MinecraftUIRenderContext&,
-    std::string_view,
-    float,
-    float,
-    float,
-    float,
-    NineSliceSpec const&,
-    Color,
-    float
-) {
-    return false;
-}
-
-void DrawText(
-    MinecraftUIRenderContext&,
-    float,
-    float,
-    float,
-    std::string_view,
-    Color,
-    float,
-    ::ui::TextAlignment,
-    std::string_view
-) {}
-
-void FlushText(MinecraftUIRenderContext&) {}
-
-void FlushDraws(MinecraftUIRenderContext&) {}
-
-bool RectVisibleInClip(float, float, float, float) { return true; }
-
-void PushClip(MinecraftUIRenderContext&, float, float, float, float) {}
-
-void PopClip(MinecraftUIRenderContext&) {}
-
-bool DrawTexture(
-    MinecraftUIRenderContext&,
-    std::string_view,
-    float,
-    float,
-    float,
-    float,
-    Color,
-    float
-) {
-    return false;
-}
-
-} // namespace silica
 
 namespace {
 
@@ -582,8 +489,14 @@ Container {
 
     // The test mod's real document is compiled here too: it catches .sil
     // syntax and property drift without launching the game.
-    auto const panelPath = std::filesystem::path("..") / "SilicaTest" / "ui" / "panel.sil";
+    auto const panelPath = std::filesystem::path("SilicaTest") / "ui" / "panel.sil";
     if (std::filesystem::exists(panelPath)) {
+        silica::DataStore::Clear();
+        silica::DataStore::Set("view_w", 720.0);
+        silica::DataStore::Set("view_h", 419.0);
+        silica::DataStore::Set("selected_pack", std::string("photon_v1.4.zip"));
+        silica::DataStore::Set("shaders_on", true);
+
         auto panelResult = silica::UICompiler::CompileFile(std::filesystem::absolute(panelPath).string());
         auto panel       = panelResult.root;
         check(panel != nullptr, "SilicaTest panel document compiles");
@@ -615,143 +528,171 @@ Container {
         }
         check(!panelErrors, "panel document compiles without errors");
         check(
-            panel && std::abs(panel->width - 560.f) < .01f && std::abs(panel->height - 352.f) < .01f,
-            "panel document keeps its size"
+            panel && panel->width == 0.f && panel->height == 0.f,
+            "panel keeps its zero size so the host can stretch it"
         );
         check(
-            panel && panel->style.radius == 0.f && !panel->style.shadow,
-            "panel sheet is square and flat"
+            panel && panel->style.radius == 0.f && !panel->style.shadow && panel->style.background.a < .01f,
+            "panel sheet stays transparent and flat"
         );
 
         auto panelRoot = std::dynamic_pointer_cast<silica::SilicaContainer>(panel);
         check(panelRoot != nullptr && panelRoot->layout == silica::LayoutMode::Vertical, "panel root lays out vertically");
         if (panel) panel->Update();
 
+        auto column = silica::FindByName(panel, "column");
+        check(column && std::abs(column->width - 308.f) < .01f, "the shader column is 308 wide");
+        auto spacer = silica::FindByName(panel, "column_spacer");
+        check(
+            spacer && std::abs(spacer->width - 206.f) < .01f,
+            "the column is centered with a bound spacer"
+        );
+
+        auto toggle =
+            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "shader_toggle"));
+        check(toggle && toggle->text == "光影：已启用", "the shader toggle reflects the store");
+        if (toggle) toggle->Click();
+        check(!silica::DataStore::Get("shaders_on").Truthy(), "the toggle writes the store");
+        check(toggle && toggle->text == "光影：已关闭", "the toggle text follows the store");
+        if (toggle) toggle->Click();
+        check(toggle && toggle->text == "光影：已启用", "clicking again re-enables shaders");
+
         auto panelScroller =
-            std::dynamic_pointer_cast<silica::SilicaScrollView>(silica::FindByName(panel, "scroll_area"));
-        check(panelScroller != nullptr, "panel exposes the scroll area");
-        if (panelScroller) panelScroller->Update();
+            std::dynamic_pointer_cast<silica::SilicaScrollView>(silica::FindByName(panel, "pack_list"));
+        check(panelScroller != nullptr, "panel exposes the pack list");
         check(
-            panelScroller && panelScroller->ContentHeight() > panelScroller->height,
-            "panel content overflows its viewport"
+            panelScroller && std::abs(panelScroller->height - 234.f) < .01f,
+            "the list height follows the published view size"
         );
         check(
-            panelScroller && std::abs(panelScroller->scrollbarWidth - 3.f) < .01f
-                && std::abs(panelScroller->scrollbarRadius) < .01f,
-            "panel scrollbar is thin and square"
+            panelScroller && panelScroller->Children().size() == 13,
+            "the list declares one row per pack variable"
         );
-
-        auto panelRows =
-            std::dynamic_pointer_cast<silica::SilicaContainer>(silica::FindByName(panel, "scroll_content"));
-        check(panelRows && panelRows->Count() == 25, "panel scroll content holds every row");
-
-        // Document-level reuse: both component instances and the wrapped demo
-        // label compile into the real panel.
-        bool demoRowFound   = false;
-        bool slotChildFound = false;
-        if (panelRows) {
-            for (auto const& child : panelRows->Children()) {
-                auto box = std::dynamic_pointer_cast<silica::SilicaContainer>(child);
-                if (!box || box->Count() < 2) continue;
-                auto title = std::dynamic_pointer_cast<silica::SilicaLabel>(box->Children()[0]);
-                if (!title) continue;
-                if (title->text == "组件复用") {
-                    auto detail = std::dynamic_pointer_cast<silica::SilicaLabel>(box->Children()[1]);
-                    demoRowFound = box->Count() == 2 && detail && detail->text == "参数与默认值";
-                }
-                if (title->text == "Slot 插槽") {
-                    auto detail = std::dynamic_pointer_cast<silica::SilicaLabel>(box->Children()[1]);
-                    auto slot   = std::dynamic_pointer_cast<silica::SilicaLabel>(box->Children()[2]);
-                    slotChildFound = box->Count() == 3 && detail && detail->text == "默认说明" && slot
-                                  && slot->text == "← 调用方子节点";
-                }
-            }
-        }
-        check(demoRowFound, "panel component row keeps its arguments");
-        check(slotChildFound, "panel component row inserts Slot content and defaults");
-        auto wrappedDemo = std::dynamic_pointer_cast<silica::SilicaLabel>(silica::FindByName(panel, "wrapped_demo"));
-        check(wrappedDemo && wrappedDemo->wrap, "panel document uses an opt-in wrapped label");
-
-        // Disabling is a plain state: a bound data key flips it, HasState
-        // exposes it to .sil rules and PaintAlpha applies the style's dim.
-        auto lockButton =
-            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "demo_lock_button"));
-        check(lockButton && !lockButton->IsDisabled(), "demo lock button starts enabled");
-        if (lockButton) {
-            silica::DataStore::Set("demo_locked", true);
-            check(lockButton->disabled && lockButton->HasState("disabled"), "a data key disables the button");
+        if (panelScroller && panelScroller->Children().size() == 13) {
+            auto& rows = panelScroller->Children();
+            auto  row1  = std::dynamic_pointer_cast<silica::SilicaButton>(rows[0]);
+            auto  row9  = std::dynamic_pointer_cast<silica::SilicaButton>(rows[8]);
+            auto  row13 = std::dynamic_pointer_cast<silica::SilicaButton>(rows[12]);
             check(
-                std::abs(lockButton->PaintAlpha() - lockButton->style.opacity * .85f) < .01f,
-                "disabled opacity scales the painted alpha"
+                row1 && row1->text == "Bliss_v8.1.2_(Chocapic13_Shaders_edit).zip",
+                "the first row takes its name from $pack_01"
             );
-            silica::DataStore::Set("demo_locked", false);
-            check(!lockButton->IsDisabled(), "clearing the key re-enables the button");
+            check(row9 && row9->text == "photon_v1.4.zip", "the ninth row takes its name from $pack_09");
+            check(
+                row13 && row13->text == "Steadfast-0.9.0.zip",
+                "the last row takes its name from $pack_13"
+            );
+            check(
+                row9 && std::abs(row9->style.textColor.b - 0x55 / 255.f) < .02f,
+                "the selected row paints highlighted text"
+            );
+            check(row1 && std::abs(row1->style.textColor.b - 1.f) < .02f, "unselected rows stay white");
+            if (row13) row13->Click();
+            check(
+                silica::DataStore::Get("selected_pack").ToString() == "Steadfast-0.9.0.zip",
+                "clicking a row selects that pack"
+            );
+            check(
+                row13 && std::abs(row13->style.textColor.b - 0x55 / 255.f) < .02f,
+                "the clicked row takes the highlight"
+            );
+            check(row9 && std::abs(row9->style.textColor.b - 1.f) < .02f, "the previous row returns to white");
+        }
+        check(
+            panelScroller && panelScroller->ContentHeight() >= panelScroller->height - .01f,
+            "the thirteen rows fill the list viewport"
+        );
+
+        auto hint = std::dynamic_pointer_cast<silica::SilicaLabel>(silica::FindByName(panel, "drop_hint"));
+        check(hint && hint->text == "+ 拖放光影包至此以添加", "the drop hint sits under the list");
+
+        auto openFolder =
+            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "open_folder"));
+        auto packSettings =
+            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "pack_settings"));
+        check(
+            openFolder && packSettings && std::abs(openFolder->width - 152.f) < .01f,
+            "the file buttons split the column"
+        );
+        auto cancelButton =
+            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "cancel_button"));
+        auto applyButton =
+            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "apply_button"));
+        auto doneButton =
+            std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "done_button"));
+        check(
+            cancelButton && applyButton && doneButton && cancelButton->text == "取消" && applyButton->text == "应用"
+                && doneButton->text == "完成" && std::abs(doneButton->width - 100.f) < .01f,
+            "the dialog button row carries all three actions"
+        );
+        check(
+            panel && panel->Parts().size() == 11,
+            "the panel draws five mask bands plus the six-part corner icon"
+        );
+        {
+            std::shared_ptr<silica::SilicaPart> backdrop;
+            std::shared_ptr<silica::SilicaPart> dividerTop;
+            std::shared_ptr<silica::SilicaPart> groove;
+            if (panel) {
+                for (auto const& part : panel->Parts()) {
+                    if (!part) continue;
+                    if (part->name == "select_backdrop") backdrop = std::dynamic_pointer_cast<silica::SilicaPart>(part);
+                    if (part->name == "divider_top") dividerTop = std::dynamic_pointer_cast<silica::SilicaPart>(part);
+                    if (part->name == "groove_shadow") groove = std::dynamic_pointer_cast<silica::SilicaPart>(part);
+                }
+            }
+            check(
+                backdrop && backdrop->anchor == silica::SilicaPart::Anchor::Top
+                    && std::abs(backdrop->insetTop - 33.f) < .01f && backdrop->style.background.a > .4f,
+                "the pack band stacks a darker mask under the rows"
+            );
+            check(
+                dividerTop && std::abs(dividerTop->height - 1.f) < .01f
+                    && dividerTop->style.background.a > .2f,
+                "a separator line marks the top of the band"
+            );
+            check(
+                groove && groove->anchor == silica::SilicaPart::Anchor::Top
+                    && std::abs(groove->insetTop - 34.f) < .01f && groove->style.background.a > .3f,
+                "an inner shadow line recesses the band"
+            );
         }
 
-        auto panelCheck = std::dynamic_pointer_cast<silica::SilicaCheckbox>(silica::FindByName(panel, "opt_check"));
-        check(
-            panelCheck && panelCheck->text == "记住我的选择" && std::abs(panelCheck->boxSizeOverride - 4.f) < .01f
-                && !panelCheck->showBox && panelCheck->Parts().size() == 7,
-            "panel checkbox row is skinned from parts"
-        );
-        auto panelSwitch = std::dynamic_pointer_cast<silica::SilicaCheckbox>(silica::FindByName(panel, "opt_switch"));
-        check(
-            panelSwitch && panelSwitch->text == "启用网络同步" && panelSwitch->checked
-                && panelSwitch->Parts().size() == 7,
-            "panel switch row keeps its square toggle parts"
-        );
-        bool squareParts = true;
-        if (panelSwitch) {
-            for (auto const& part : panelSwitch->Parts()) {
-                if (part && part->style.radius > 0.f) squareParts = false;
+        // Press/release through the pointer router, not Button::Click: this is
+        // the exact path the game's mouse events take.
+        {
+            panel->width  = 720.f;
+            panel->height = 419.f;
+            panel->Update();
+            auto clickedRow =
+                std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "pack_row_04"));
+            check(clickedRow != nullptr, "a row is findable by its instance name");
+            if (clickedRow) {
+                silica::PointerState press;
+                press.x       = clickedRow->x + 8.f;
+                press.y       = clickedRow->y + clickedRow->height * .5f;
+                press.down    = true;
+                press.pressed = true;
+                check(silica::HitTest(panel, press.x, press.y) == clickedRow, "hit test lands on the row");
+                silica::PointerRouter clickRouter;
+                clickRouter.Update(panel, press);
+                silica::PointerState release;
+                release.x        = press.x;
+                release.y        = press.y;
+                release.released = true;
+                clickRouter.Update(panel, release);
+                check(
+                    silica::DataStore::Get("selected_pack").ToString() == "CRT Monochrome Shaderpack.zip",
+                    "a mouse click selects the clicked row"
+                );
+                check(
+                    std::abs(clickedRow->style.textColor.b - 0x55 / 255.f) < .02f,
+                    "the clicked row repaints as selected"
+                );
             }
         }
-        check(squareParts, "panel decor stays square");
 
-        auto panelSlider = std::dynamic_pointer_cast<silica::SilicaSlider>(silica::FindByName(panel, "volume"));
-        check(
-            panelSlider && panelSlider->max == 100.f && panelSlider->smooth
-                && std::abs(panelSlider->trackHeight - 3.f) < .01f
-                && std::abs(panelSlider->knobSize - 11.f) < .01f && panelSlider->style.radius == 0.f,
-            "panel carries a square smooth slider"
-        );
-        auto panelField = std::dynamic_pointer_cast<silica::SilicaTextBox>(silica::FindByName(panel, "command_field"));
-        check(
-            panelField && panelField->maxLength == 32 && std::abs(panelField->caretWidth - 1.f) < .01f
-                && !panelField->placeholder.empty(),
-            "panel carries the text box with its blinking caret"
-        );
-        auto panelMode = std::dynamic_pointer_cast<silica::SilicaDropdown>(silica::FindByName(panel, "mode"));
-        check(
-            panelMode && panelMode->options.size() == 3 && std::abs(panelMode->itemPadding - 8.f) < .01f
-                && panelMode->arrowClosed == ">" && panelMode->arrowOpen == "∨",
-            "panel carries the dropdown with its state arrows"
-        );
-
-        auto navGeneral =
-            std::dynamic_pointer_cast<silica::SilicaCheckbox>(silica::FindByName(panel, "nav_general"));
-        auto navQuality =
-            std::dynamic_pointer_cast<silica::SilicaCheckbox>(silica::FindByName(panel, "nav_quality"));
-        check(
-            navGeneral && navGeneral->checked && navGeneral->Parts().size() == 4,
-            "panel sidebar starts on the first category"
-        );
-        check(navQuality && !navQuality->checked, "panel sidebar selects one category at a time");
-
-        auto panelStatus = silica::FindByName(panel, "status");
-        check(panelStatus != nullptr, "panel keeps its status label");
-        auto panelHint = silica::FindByName(panel, "hint");
-        check(panelHint != nullptr, "panel keeps its toggled hint label");
-        auto panelValue = silica::FindByName(panel, "volume_value");
-        check(panelValue != nullptr, "panel binds the slider value label");
-        auto panelClose = silica::FindByName(panel, "close_button");
-        check(panelClose != nullptr && panelClose->style.radius == 0.f, "panel header has a square close button");
-        auto panelLogo = std::dynamic_pointer_cast<silica::SilicaImage>(silica::FindByName(panel, "logo"));
-        check(
-            panelLogo && panelLogo->src == "file:ui/logo.png" && std::abs(panelLogo->width - 16.f) < .01f
-                && std::abs(panelLogo->height - 16.f) < .01f,
-            "panel header shows an external image file"
-        );
+        silica::DataStore::Clear();
     }
 
     // Stage 2/3 widgets: form controls, callbacks and keyboard editing.

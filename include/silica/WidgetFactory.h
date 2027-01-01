@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <functional>
@@ -13,7 +14,7 @@ namespace silica {
 // lists the concrete widgets: Container/Label/Button/Panel register themselves
 // through RegisterBuiltins, and a mod can add Slider, ScrollView, ... the same
 // way at any time.
-class WidgetFactory {
+class SILICA_API WidgetFactory {
 public:
     using Creator = std::function<WidgetPtr()>;
 

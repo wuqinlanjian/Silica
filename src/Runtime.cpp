@@ -1,5 +1,7 @@
 #include "silica/Runtime.h"
 
+#include "ContextState.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <mutex>
@@ -11,10 +13,6 @@
 
 namespace silica::runtime {
 namespace {
-
-std::mutex  g_mutex;
-std::string g_root;
-LogSink     g_sink;
 
 bool isAbsolute(std::string_view path) {
     if (path.empty()) return false;
@@ -47,35 +45,40 @@ void defaultSink(std::string_view message) {
 } // namespace
 
 std::string RootPath() {
-    std::lock_guard lock(g_mutex);
-    return g_root;
+    auto& state = detail::current();
+    std::lock_guard lock(state.runtimeMutex);
+    return state.root;
 }
 
 void SetRootPath(std::string path) {
     // One separator keeps resolved paths (and registry keys) stable no matter
     // how the caller spelled the mod directory.
     std::replace(path.begin(), path.end(), '\\', '/');
-    std::lock_guard lock(g_mutex);
-    g_root = std::move(path);
+    auto& state = detail::current();
+    std::lock_guard lock(state.runtimeMutex);
+    state.root = std::move(path);
 }
 
 std::string ResolvePath(std::string_view path) {
     if (isAbsolute(path)) return std::string(path);
-    std::lock_guard lock(g_mutex);
-    if (g_root.empty()) return std::string(path);
-    return join(g_root, path);
+    auto& state = detail::current();
+    std::lock_guard lock(state.runtimeMutex);
+    if (state.root.empty()) return std::string(path);
+    return join(state.root, path);
 }
 
 void SetLogSink(LogSink sink) {
-    std::lock_guard lock(g_mutex);
-    g_sink = std::move(sink);
+    auto& state = detail::current();
+    std::lock_guard lock(state.runtimeMutex);
+    state.sink.swap(sink);
 }
 
 void Log(std::string_view message) {
     LogSink sink;
     {
-        std::lock_guard lock(g_mutex);
-        sink = g_sink;
+        auto& state = detail::current();
+        std::lock_guard lock(state.runtimeMutex);
+        sink = state.sink;
     }
     // Invoked outside the lock: a sink is allowed to log or compile again.
     if (sink) {

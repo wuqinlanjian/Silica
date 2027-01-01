@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Color.h"
 
 #include <optional>
@@ -25,11 +26,11 @@ struct GradientSpec {
     std::vector<GradientStop> stops;
 
     // Every stop (and from/to) multiplied by alpha; used for style opacity.
-    [[nodiscard]] GradientSpec WithAlpha(float alpha) const;
+    [[nodiscard]] SILICA_API GradientSpec WithAlpha(float alpha) const;
 };
 
 // "linear-gradient(to right, #498FC3, #6BA9D9)" or the legacy "from to" pair.
-std::optional<GradientSpec> ParseGradient(std::string_view text);
+SILICA_API std::optional<GradientSpec> ParseGradient(std::string_view text);
 
 // Drop shadow behind the whole box. blur/spread expand the shape layer by
 // layer, so no shader or texture is involved.
@@ -106,13 +107,13 @@ struct UIStyle {
         }
     }
 
-    UIStyle WithOpacity(float value) const;
+    SILICA_API UIStyle WithOpacity(float value) const;
 
-    static UIStyle DarkPanel();
-    static UIStyle PrimaryButton();
+    static SILICA_API UIStyle DarkPanel();
+    static SILICA_API UIStyle PrimaryButton();
 
     // The same panel without fill, for a border-only frame.
-    static UIStyle Outline();
+    static SILICA_API UIStyle Outline();
 };
 
 } // namespace silica

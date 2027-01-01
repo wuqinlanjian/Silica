@@ -1,5 +1,7 @@
 #include "silica/DataStore.h"
 
+#include "ContextState.h"
+
 #include <mutex>
 #include <unordered_map>
 #include <utility>
@@ -10,20 +12,9 @@ namespace {
 
 using ObserverList = std::vector<std::weak_ptr<DataObserver>>;
 
-std::mutex& Mutex() {
-    static std::mutex mutex;
-    return mutex;
-}
-
-std::unordered_map<std::string, Variant>& Values() {
-    static std::unordered_map<std::string, Variant> values;
-    return values;
-}
-
-std::unordered_map<std::string, ObserverList>& Observers() {
-    static std::unordered_map<std::string, ObserverList> observers;
-    return observers;
-}
+std::mutex& Mutex() { return detail::current().dataMutex; }
+auto& Values() { return detail::current().values; }
+auto& Observers() { return detail::current().observers; }
 
 // Collects live observers for `key` and drops the expired entries. Must be
 // called with the lock held; the returned handles are used after unlocking.

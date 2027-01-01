@@ -1,5 +1,6 @@
 #include "silica/WidgetFactory.h"
 
+#include "ContextState.h"
 #include "silica/Button.h"
 #include "silica/Checkbox.h"
 #include "silica/Container.h"
@@ -21,15 +22,7 @@
 namespace silica {
 namespace {
 
-struct FactoryRegistry {
-    std::mutex                                                      mutex;
-    std::unordered_map<std::string, WidgetFactory::Creator>         creators;
-};
-
-FactoryRegistry& registry() {
-    static FactoryRegistry instance;
-    return instance;
-}
+auto& registry() { return detail::current().factory; }
 
 std::string keyOf(std::string_view type) {
     return property::ToLower(property::Trim(type));
@@ -84,8 +77,7 @@ std::vector<std::string> WidgetFactory::Types() {
 }
 
 void WidgetFactory::RegisterBuiltins() {
-    static std::once_flag once;
-    std::call_once(once, [] {
+    std::call_once(registry().builtins, [] {
         // A type registered before the first compile wins, so a project can
         // replace a builtin without editing the framework.
         auto const add = [](char const* type, Creator creator) {

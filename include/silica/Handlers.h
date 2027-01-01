@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Api.h"
+
 #include <functional>
 #include <string>
 #include <string_view>
@@ -12,7 +14,7 @@ namespace silica {
 // Plain handlers are for actions without data (onClick). Value handlers receive
 // the widget's new value as text ("true", "42.5", the edited string, or the
 // selected index), so one registry serves every form control.
-class SilicaHandlers {
+class SILICA_API SilicaHandlers {
 public:
     using ActionHandler = std::function<void()>;
     using ValueHandler  = std::function<void(std::string_view)>;

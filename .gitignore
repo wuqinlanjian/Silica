@@ -1,10 +1,11 @@
 # Build output
-/build/
+build/
 /build-*/
-/dist/
-/SilicaTest/build/
-/SilicaTest/dist/
+out/
+dist/
 /site/
+*.zip
+_CPack_Packages/
 
 # CMake
 /CMakeUserPresets.json
@@ -22,7 +23,19 @@ compile_commands.json
 
 # Logs and scratch files
 *.log
+.cache/
+__pycache__/
 /tex_probe.exe
+
+# Local credentials and private keys
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
 
 # Machine-local build overrides
 /local.build.bat

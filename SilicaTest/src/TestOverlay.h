@@ -1,8 +1,12 @@
 #pragma once
 
+#include "silica/Context.h"
+
 #include <filesystem>
 
 namespace silica_test {
+
+silica::Context& uiContext();
 
 void openLog(std::filesystem::path const& path);
 void logLine(char const* fmt, ...);

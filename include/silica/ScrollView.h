@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Container.h"
 
 namespace silica {
@@ -12,7 +13,7 @@ namespace silica {
 // The wheel and the scrollbar only move scrollTargetY; every Update eases
 // scrollOffsetY toward it, so both the content and the thumb glide instead of
 // jumping. The scrollbar thumb can be grabbed and dragged directly.
-class SilicaScrollView : public SilicaContainer {
+class SILICA_API SilicaScrollView : public SilicaContainer {
 public:
     SilicaScrollView();
 

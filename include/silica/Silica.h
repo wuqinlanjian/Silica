@@ -1,8 +1,10 @@
 #pragma once
 
+#include "Api.h"
 #include "Button.h"
 #include "Color.h"
 #include "Container.h"
+#include "Context.h"
 #include "Handlers.h"
 #include "Input.h"
 #include "Label.h"
@@ -25,10 +27,10 @@ namespace silica {
 
 // Facade over the parts a mod touches: where its .sil files live, where the
 // compiler writes diagnostics, and which tree is mounted for each document.
-class Silica {
+class SILICA_API Silica {
 public:
-    // The mod passes its own directory once at init; every relative file path
-    // is then resolved under it.
+    // Set the current Context's mod directory once at init; relative paths
+    // in that Context are then resolved under it.
     static void        SetRootPath(std::string path);
     static std::string RootPath();
     static std::string ResolvePath(std::string_view path);

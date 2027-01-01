@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Tree.h"
 
 #include <memory>
@@ -18,10 +19,10 @@ struct PointerState {
     bool  inside   = true;  // cursor is over the game window
 };
 
-// The single globally focused widget. Clicking a control focuses it, clicking
-// empty space or pressing Esc releases it; widgets hear about the change
-// through OnFocusChanged.
-class FocusManager {
+// Focus belongs to the current Context. Clicking a control focuses it;
+// clicking empty space or pressing Esc releases it. Widgets hear about
+// changes through OnFocusChanged.
+class SILICA_API FocusManager {
 public:
     static FocusManager& Get();
 
@@ -41,7 +42,7 @@ private:
 // Routes pointer input into a widget tree. Press/release are delivered to the
 // deepest widget under the cursor and bubble to ancestors until handled; the
 // handler keeps receiving moves until the button is released (drag).
-class PointerRouter {
+class SILICA_API PointerRouter {
 public:
     // Call once per frame with hover position and any edges.
     void Update(WidgetPtr const& root, PointerState const& pointer);
@@ -60,7 +61,7 @@ private:
 };
 
 // Keyboard focus order across every focusable widget in document order.
-class FocusRing {
+class SILICA_API FocusRing {
 public:
     void Collect(WidgetPtr const& root);
     void Move(int delta);

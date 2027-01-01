@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <functional>
@@ -9,7 +10,7 @@ namespace silica {
 
 // A box plus a caption. Clicking, Space (while focused) or Enter toggles it and
 // reports the new state through onChange / the named .sil handler.
-class SilicaCheckbox : public SilicaWidget {
+class SILICA_API SilicaCheckbox : public SilicaWidget {
 public:
     SilicaCheckbox();
 

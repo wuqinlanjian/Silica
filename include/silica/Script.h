@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Expression.h"
 
 #include <memory>
@@ -19,7 +20,7 @@ struct ScriptEvent {
     Variant     checked;
     Variant     index;
 
-    [[nodiscard]] Variant Field(std::string_view field) const;
+    [[nodiscard]] SILICA_API Variant Field(std::string_view field) const;
 };
 
 // A parsed `{ ... }` event script:
@@ -30,7 +31,7 @@ struct ScriptEvent {
 // Statements are assignments (`@key`, plain names, or `$local`) and if/else
 // blocks. Store writes go through DataStore::Set, so bindings refresh
 // synchronously while the event is handled. `$locals` live for one run only.
-class Script {
+class SILICA_API Script {
 public:
     // Returns nullptr and fills `error` when the body does not parse.
     static std::unique_ptr<Script> Parse(std::string_view source, std::string& error);

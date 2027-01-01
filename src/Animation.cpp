@@ -1,5 +1,6 @@
 #include "silica/Animation.h"
 
+#include "ContextState.h"
 #include "silica/Container.h"
 #include "silica/Property.h"
 #include "silica/Widget.h"
@@ -12,15 +13,8 @@
 namespace silica {
 namespace {
 
-std::mutex& KeyframeMutex() {
-    static std::mutex mutex;
-    return mutex;
-}
-
-std::map<std::string, KeyframeSet>& KeyframeTable() {
-    static std::map<std::string, KeyframeSet> table;
-    return table;
-}
+std::mutex& KeyframeMutex() { return detail::current().keyframeMutex; }
+auto& KeyframeTable() { return detail::current().keyframes; }
 
 std::string_view StripQuotes(std::string_view text) {
     if (text.size() >= 2 && text.front() == '"' && text.back() == '"') {

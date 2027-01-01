@@ -74,6 +74,8 @@ bool                 g_open = false;
 std::atomic<bool>    g_gameplay{false};
 
 WidgetPtr                    g_root;
+bool                         g_fillW = false; // document asked for the view size
+bool                         g_fillH = false;
 std::shared_ptr<SilicaLabel> g_hint;
 std::shared_ptr<SilicaLabel> g_status;
 std::shared_ptr<SilicaLabel> g_volumeValue;
@@ -115,6 +117,7 @@ std::vector<WheelEdge> g_wheelEdges;
 // usable position.
 float g_pointerX = 0.f;
 float g_pointerY = 0.f;
+bool  g_pointerSeen = false; // the view published a pointer at least once
 
 std::string normalizeName(std::string_view text) {
     std::string out;
@@ -306,32 +309,21 @@ void openPanel() {
     logLine("[ui] opened (native screen, %zu focusable(s))", g_focus.Size());
 }
 
-// Initial values for the reactive demo in panel.sil. The Has guard keeps an F5
-// reload from resetting state the click script already changed.
+// Initial values for panel.sil. The pack names live in the document; only the
+// selection and the toggle are seeded here. The Has guard keeps an F5 reload
+// from resetting state the click scripts already changed.
 void seedDemoData() {
-    if (!silica::DataStore::Has("health")) silica::DataStore::Set("health", 100);
-    if (!silica::DataStore::Has("theme_color")) {
-        silica::DataStore::Set("theme_color", std::string("#5CD65C"));
+    if (!silica::DataStore::Has("selected_pack")) {
+        silica::DataStore::Set("selected_pack", std::string("photon_v1.4.zip"));
     }
-    if (!silica::DataStore::Has("demo_on")) silica::DataStore::Set("demo_on", true);
-    if (!silica::DataStore::Has("demo_items")) {
-        silica::DataStore::Set(
-            "demo_items",
-            silica::Variant::Array({
-                silica::Variant::Object({{"id", 1.0}, {"name", "钻石"}, {"count", 12.0}}),
-                silica::Variant::Object({{"id", 2.0}, {"name", "铁锭"}, {"count", 64.0}}),
-                silica::Variant::Object({{"id", 3.0}, {"name", "苹果"}, {"count", 5.0}}),
-            })
-        );
-    }
-    if (!silica::DataStore::Has("selected_item")) silica::DataStore::Set("selected_item", 1.0);
-    if (!silica::DataStore::Has("demo_locked")) silica::DataStore::Set("demo_locked", false);
+    if (!silica::DataStore::Has("shaders_on")) silica::DataStore::Set("shaders_on", true);
 }
 
 void reloadPanel() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     seedDemoData();
-    auto reloaded = Silica::ReloadUI(kDocument);    if (!reloaded) {
+    auto reloaded = Silica::ReloadUI(kDocument);
+    if (!reloaded) {
         logLine("[ui] reload returned no tree");
         return;
     }
@@ -340,9 +332,9 @@ void reloadPanel() {
     g_focus.Collect(nullptr);
     g_mouseEdges.clear();
     g_wheelEdges.clear();
-    g_root = std::move(reloaded);
-    if (g_root->width <= 0.f) g_root->width = 420.f;
-    if (g_root->height <= 0.f) g_root->height = 260.f;
+    g_root  = std::move(reloaded);
+    g_fillW = g_root->width <= 0.f;
+    g_fillH = g_root->height <= 0.f;
     silica::imagepack::Warmup(g_root);
     bindNames();
     g_root->style.opacity = kThemeOpacity[g_theme];
@@ -465,8 +457,8 @@ void loadPanel() {
         logLine("[ui] no tree; the panel stays disabled");
         return;
     }
-    if (g_root->width <= 0.f) g_root->width = 420.f;
-    if (g_root->height <= 0.f) g_root->height = 260.f;
+    g_fillW = g_root->width <= 0.f;
+    g_fillH = g_root->height <= 0.f;
     // Pack the file-backed images before the engine builds its pack stack.
     silica::imagepack::Warmup(g_root);
     bindNames();
@@ -484,6 +476,13 @@ double frameSeconds() {
     return std::chrono::duration<double>(clock::now() - start).count();
 }
 
+// The UI pass paints over the already-rendered world and cannot sample it, so a
+// real blur is out of reach. A single translucent scrim stands in for it; the
+// document adds its own darker band over the pack list.
+void drawBackdrop(MinecraftUIRenderContext& context, float w, float h) {
+    FillRect(context, 0.f, 0.f, w, h, Color{.02f, .025f, .03f, .42f});
+}
+
 void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     if (!g_open || !g_root) return;
@@ -493,12 +492,25 @@ void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
     float const     h    = size.y;
     if (!(w > 60.f && h > 60.f)) return;
 
-    FillRect(context, 0.f, 0.f, w, h, Color{0.f, 0.f, 0.f, .42f});
-
+    if (g_fillW) g_root->width = w;
+    if (g_fillH) g_root->height = h;
     if (g_root->width <= 0.f) g_root->width = 420.f;
     if (g_root->height <= 0.f) g_root->height = 260.f;
+
+    drawBackdrop(context, w, h);
+
     g_root->x = std::floor((w - g_root->width) * .5f);
     g_root->y = std::floor((h - g_root->height) * .5f);
+
+    // The document centers its column and sizes its list from the viewport.
+    static float storedW = -1.f;
+    static float storedH = -1.f;
+    if (w != storedW || h != storedH) {
+        storedW = w;
+        storedH = h;
+        silica::DataStore::Set("view_w", static_cast<double>(w));
+        silica::DataStore::Set("view_h", static_cast<double>(h));
+    }
 
     // CSS-style animations advance with the frame clock, before layout and
     // hit testing see the tree.
@@ -511,8 +523,45 @@ void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
 
     g_root->Update();
 
+    static bool geometryLogged = false;
+    if (!geometryLogged) {
+        geometryLogged = true;
+        WidgetPtr shell  = silica::FindByName(g_root, "shell");
+        WidgetPtr column = silica::FindByName(g_root, "column");
+        WidgetPtr list   = silica::FindByName(g_root, "pack_list");
+        WidgetPtr row04  = silica::FindByName(g_root, "pack_row_04");
+        logLine(
+            "[ui] geometry view=%.0fx%.0f root=%.0f,%.0f %.0fx%.0f shell=%d %.0f,%.0f %.0fx%.0f "
+            "column=%.0f,%.0f %.0fx%.0f list=%.0f,%.0f %.0fx%.0f row04=%.0f,%.0f %.0fx%.0f",
+            w,
+            h,
+            g_root->x,
+            g_root->y,
+            g_root->width,
+            g_root->height,
+            shell ? 1 : 0,
+            shell ? shell->x : 0.f,
+            shell ? shell->y : 0.f,
+            shell ? shell->width : 0.f,
+            shell ? shell->height : 0.f,
+            column ? column->x : 0.f,
+            column ? column->y : 0.f,
+            column ? column->width : 0.f,
+            column ? column->height : 0.f,
+            list ? list->x : 0.f,
+            list ? list->y : 0.f,
+            list ? list->width : 0.f,
+            list ? list->height : 0.f,
+            row04 ? row04->x : 0.f,
+            row04 ? row04->y : 0.f,
+            row04 ? row04->width : 0.f,
+            row04 ? row04->height : 0.f
+        );
+    }
+
     // Down/up edges are replayed before hover so a click that started and
     // finished inside one frame is not lost.
+    bool hadEdges = false;
     for (auto const& edge : g_mouseEdges) {
         PointerState state;
         state.x        = edge.x;
@@ -521,8 +570,23 @@ void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
         state.pressed  = edge.down;
         state.released = !edge.down;
         g_pointer.Update(g_root, state);
+        hadEdges = true;
     }
     g_mouseEdges.clear();
+    if (hadEdges) {
+        static int routeLogs = 0;
+        if (routeLogs++ < 20) {
+            auto* captured = g_pointer.Captured();
+            auto* hovered  = g_pointer.Hovered();
+            std::string selected = silica::DataStore::Get("selected_pack").ToString();
+            logLine(
+                "[ui] route captured=%s hovered=%s selected=%s",
+                captured ? captured->name.c_str() : "none",
+                hovered ? hovered->name.c_str() : "none",
+                selected.c_str()
+            );
+        }
+    }
 
     for (auto const& edge : g_wheelEdges) {
         PointerState state;
@@ -535,6 +599,7 @@ void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
     glm::vec2 const pointer = view.mPointerLocationPrevious;
     g_pointerX              = pointer.x;
     g_pointerY              = pointer.y;
+    g_pointerSeen           = true;
     PointerState hover;
     hover.x = pointer.x;
     hover.y = pointer.y;
@@ -547,6 +612,7 @@ void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
 }
 
 void onRender(ll::event::BeforeUIRenderEvent& event) {
+    ContextScope scope(uiContext());
     try {
         ScreenView& view = event.screenView();
 
@@ -609,6 +675,7 @@ void onRender(ll::event::BeforeUIRenderEvent& event) {
 }
 
 void onKey(ll::event::input::KeyInputEvent& event) {
+    ContextScope scope(uiContext());
     int const  key  = event.keyCode();
     bool const down = event.isDown();
 
@@ -665,6 +732,7 @@ void onKey(ll::event::input::KeyInputEvent& event) {
 }
 
 void onMouse(ll::event::input::MouseInputEvent& event) {
+    ContextScope scope(uiContext());
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     if (!g_open) return;
 
@@ -714,15 +782,46 @@ void onMouse(ll::event::input::MouseInputEvent& event) {
                        || action == MouseAction::ActionX2;
     if (!isButton) return;
 
-    float const x = static_cast<float>(event.x()) * scale;
-    float const y = static_cast<float>(event.y()) * scale;
+    float x = static_cast<float>(event.x()) * scale;
+    float y = static_cast<float>(event.y()) * scale;
 
     if (event.buttonData() == MouseAction::DataDown) {
-        if (action == MouseAction::ActionLeft) g_mouseEdges.push_back({true, x, y});
+        if (action == MouseAction::ActionLeft) {
+            static int clickLogs = 0;
+            if (clickLogs++ < 20) {
+                auto* eventHit = silica::HitTest(g_root, x, y).get();
+                auto* hoverHit = silica::HitTest(g_root, g_pointerX, g_pointerY).get();
+                logLine(
+                    "[ui] press raw=%d,%d scale=%.3f event=%.1f,%.1f hit=%s pointer=%.1f,%.1f pointerHit=%s",
+                    static_cast<int>(event.x()),
+                    static_cast<int>(event.y()),
+                    scale,
+                    x,
+                    y,
+                    eventHit ? eventHit->name.c_str() : "none",
+                    g_pointerX,
+                    g_pointerY,
+                    hoverHit ? hoverHit->name.c_str() : "none"
+                );
+            }
+            // The view pointer shares the layout's GUI space, so routing the
+            // click through it lands on the widget the user sees under the
+            // cursor; the event's pixel coordinates are only a fallback before
+            // the first frame published a pointer.
+            if (g_pointerSeen) {
+                x = g_pointerX;
+                y = g_pointerY;
+            }
+            g_mouseEdges.push_back({true, x, y});
+        }
         event.cancel();
     } else if (action == MouseAction::ActionLeft) {
         // Releases pass through so the game clears any held-button state; the
         // matching press never reached it because it was cancelled above.
+        if (g_pointerSeen) {
+            x = g_pointerX;
+            y = g_pointerY;
+        }
         g_mouseEdges.push_back({false, x, y});
     }
 }
@@ -767,7 +866,10 @@ bool startOverlay() {
     SilicaHandlers::Register("apply_settings", [] {
         std::lock_guard<std::recursive_mutex> lock(g_mutex);
         setStatus("设置已应用");
+        logLine("[ui] settings applied");
     });
+    SilicaHandlers::Register("open_folder", [] { logLine("[ui] open shader pack folder"); });
+    SilicaHandlers::Register("shader_settings", [] { logLine("[ui] shader pack settings"); });
     static constexpr std::string_view kNavHandlers[] = {
         "nav_general",
         "nav_quality",
@@ -822,6 +924,7 @@ bool startOverlay() {
             [](ll::event::input::MouseInputEvent& event) { onMouse(event); }
         );
         g_listeners[3] = bus.emplaceListener<ll::event::ClientExitLevelEvent>([&](ll::event::ClientExitLevelEvent&) {
+            ContextScope scope(uiContext());
             g_gameplay.store(false, std::memory_order_relaxed);
             closePanel(false, "left the level");
         });
@@ -845,6 +948,8 @@ void stopOverlay() {
     SilicaHandlers::Unregister("toggle_hint");
     SilicaHandlers::Unregister("close_panel");
     SilicaHandlers::Unregister("apply_settings");
+    SilicaHandlers::Unregister("open_folder");
+    SilicaHandlers::Unregister("shader_settings");
     for (std::string_view name : {std::string_view("nav_general"),
                                   std::string_view("nav_quality"),
                                   std::string_view("nav_performance"),
@@ -873,6 +978,7 @@ void stopOverlay() {
     g_hint.reset();
     g_status.reset();
     g_volumeValue.reset();
+    g_scroller.reset();
 }
 
 } // namespace silica_test

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Api.h"
+
 #include <functional>
 #include <string>
 #include <string_view>
@@ -12,14 +14,14 @@ using LogSink = std::function<void(std::string_view)>;
 
 // Directory that relative CompileFile paths are resolved against, normally the
 // mod directory. Empty means "resolve against the working directory".
-std::string RootPath();
-void        SetRootPath(std::string path);
+SILICA_API std::string RootPath();
+SILICA_API void        SetRootPath(std::string path);
 
 // Absolute paths (drive letter or leading slash) are returned unchanged;
 // relative ones are joined under RootPath().
-std::string ResolvePath(std::string_view path);
+SILICA_API std::string ResolvePath(std::string_view path);
 
-void SetLogSink(LogSink sink);
-void Log(std::string_view message);
+SILICA_API void SetLogSink(LogSink sink);
+SILICA_API void Log(std::string_view message);
 
 } // namespace silica::runtime

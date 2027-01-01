@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <vector>
@@ -19,7 +20,7 @@ enum class LayoutMode {
 //
 // Render and hit-test walk children in z-order (stable, insertion order breaks
 // ties), so a later/larger-z sibling is drawn last and is hit first.
-class SilicaContainer : public SilicaWidget {
+class SILICA_API SilicaContainer : public SilicaWidget {
 public:
     LayoutMode layout = LayoutMode::Absolute;
 

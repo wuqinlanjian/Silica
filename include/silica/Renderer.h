@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Color.h"
 #include "Style.h"
 
@@ -7,6 +8,12 @@
 #include <string_view>
 
 #include "mc/client/gui/TextAlignment.h"
+
+// windows.h maps DrawText to DrawTextA/W, even in a qualified name. Keep the
+// same exported symbol and call syntax when a mod includes windows.h first.
+#ifdef DrawText
+#undef DrawText
+#endif
 
 class Font;
 class MinecraftUIRenderContext;
@@ -16,9 +23,9 @@ namespace silica {
 // Resolves a font family against the game's font table. An empty family (or
 // an unknown name) yields the default UI font; aliases default/smooth/
 // unicode/rune/ui map onto the built-in font slots.
-Font* ResolveFont(MinecraftUIRenderContext& context, std::string_view family = {});
+SILICA_API Font* ResolveFont(MinecraftUIRenderContext& context, std::string_view family = {});
 
-float TextWidth(
+SILICA_API float TextWidth(
     MinecraftUIRenderContext& context,
     std::string_view          text,
     float                     size   = 1.f,
@@ -30,10 +37,10 @@ float TextWidth(
 // dozens. A different color, a text draw, a texture or a clip change submits
 // the pending run first, which keeps the paint order intact. Call FlushDraws
 // once after the last widget of a frame.
-void FillRect(MinecraftUIRenderContext& context, float x, float y, float w, float h, Color color);
+SILICA_API void FillRect(MinecraftUIRenderContext& context, float x, float y, float w, float h, Color color);
 
 // Border drawn inside the rect, so a framed widget keeps its own size.
-void DrawFrame(
+SILICA_API void DrawFrame(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -47,7 +54,7 @@ void DrawFrame(
 // falls back to the plain rect/frame. Corners are rasterized as horizontal
 // strips in half-unit bands, so they do not need a texture or a custom
 // pipeline.
-void FillRoundRect(
+SILICA_API void FillRoundRect(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -56,7 +63,7 @@ void FillRoundRect(
     float                     radius,
     Color                     color
 );
-void DrawRoundFrame(
+SILICA_API void DrawRoundFrame(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -69,7 +76,7 @@ void DrawRoundFrame(
 
 // Linear gradient between two stops, either top to bottom or left to right.
 // The rounded variant clips the stops to the same corner arcs as FillRoundRect.
-void FillGradientRect(
+SILICA_API void FillGradientRect(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -79,7 +86,7 @@ void FillGradientRect(
     Color                     to,
     bool                      horizontal = false
 );
-void FillRoundGradientRect(
+SILICA_API void FillRoundGradientRect(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -94,7 +101,7 @@ void FillRoundGradientRect(
 // Pixel-level linear gradient: the box is cut into one-GUI-unit bands along
 // the gradient axis (two or more on very large areas, since every band is a
 // draw call) and each band samples the stop list with a linear interpolation.
-void FillLinearGradient(
+SILICA_API void FillLinearGradient(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -102,7 +109,7 @@ void FillLinearGradient(
     float                     h,
     GradientSpec const&       spec
 );
-void FillRoundLinearGradient(
+SILICA_API void FillRoundLinearGradient(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -114,7 +121,7 @@ void FillRoundLinearGradient(
 
 // Soft drop shadow assembled from expanding rounded layers; drawn before the
 // fill, so the box covers the solid center.
-void DrawShadow(
+SILICA_API void DrawShadow(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -128,7 +135,7 @@ void DrawShadow(
 // Text is accepted as one line and truncated with an ellipsis when it does not
 // fit the width; there is no clipping in this renderer. Draws are staged and
 // submitted by FlushText, so several labels can share one flush.
-void DrawText(
+SILICA_API void DrawText(
     MinecraftUIRenderContext& context,
     float                     x,
     float                     y,
@@ -140,31 +147,31 @@ void DrawText(
     std::string_view          family = {}
 );
 
-void FlushText(MinecraftUIRenderContext& context);
+SILICA_API void FlushText(MinecraftUIRenderContext& context);
 
 // Submits every pending fill and text draw. The host calls this once after the
 // last widget of a frame; fills and text are otherwise submitted lazily at the
 // next ordering boundary.
-void FlushDraws(MinecraftUIRenderContext& context);
+SILICA_API void FlushDraws(MinecraftUIRenderContext& context);
 
 // Restricts everything drawn until the matching PopClip to the rect, using the
 // render context's own clipping stack so nested clips compose.
-void PushClip(MinecraftUIRenderContext& context, float x, float y, float w, float h);
-void PopClip(MinecraftUIRenderContext& context);
+SILICA_API void PushClip(MinecraftUIRenderContext& context, float x, float y, float w, float h);
+SILICA_API void PopClip(MinecraftUIRenderContext& context);
 
 // True while any part of the rect is inside the active clip (always true with
 // no clip). Containers use it to skip widgets scrolled out of view entirely.
-bool RectVisibleInClip(float x, float y, float w, float h);
+SILICA_API bool RectVisibleInClip(float x, float y, float w, float h);
 
 // True when the active clip has no area at all, i.e. the whole subtree is
 // scrolled out. Draw functions check it so nothing is queued for a region the
 // game may render unclipped (some builds drop zero-area clipping rectangles).
-bool ClipIsEmpty();
+SILICA_API bool ClipIsEmpty();
 
 // Draws a whole texture (textures/items/diamond style path) stretched into the
 // rect. Returns false when the texture is not available (unknown path, loading
 // not finished, or the game-side texture API could not be resolved).
-bool DrawTexture(
+SILICA_API bool DrawTexture(
     MinecraftUIRenderContext& context,
     std::string_view          src,
     float                     x,
@@ -177,7 +184,7 @@ bool DrawTexture(
 
 // Draws `src` with its corners kept at the slice sizes and its edges/center
 // stretched (nine-slice). Returns false when the texture is unavailable.
-bool DrawNineSlice(
+SILICA_API bool DrawNineSlice(
     MinecraftUIRenderContext& context,
     std::string_view          src,
     float                     x,

@@ -1,0 +1,10 @@
+{
+    "name": "Silica",
+    "entry": "Silica.dll",
+    "version": "1.0.2",
+    "type": "native",
+    "platform": "client",
+    "passive": true,
+    "author": "Silica contributors",
+    "description": "Shared declarative UI runtime for LeviLamina client mods"
+}

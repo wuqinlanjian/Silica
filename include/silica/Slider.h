@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <functional>
@@ -11,7 +12,7 @@ namespace silica {
 // keeps updating it; the value is clamped to [min, max] and optionally
 // quantized to `step`. onChange fires on every change (live) and the named
 // handler receives the formatted number.
-class SilicaSlider : public SilicaWidget {
+class SILICA_API SilicaSlider : public SilicaWidget {
 public:
     SilicaSlider();
 

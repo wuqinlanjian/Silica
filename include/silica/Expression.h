@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Variant.h"
 
 #include <functional>
@@ -28,7 +29,7 @@ using ValueResolver = std::function<Variant(std::string_view)>;
 //   unary      := ('-' | '!') unary | primary
 //   primary    := number | string | true | false | null | @name | name
 //               | '@item.field' | '$local' | event.field | '(' ternary ')'
-class Expression {
+class SILICA_API Expression {
 public:
     Expression() = default;
 

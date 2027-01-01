@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Variant.h"
 
 #include <cstddef>
@@ -11,13 +12,13 @@ namespace silica {
 
 // Receives a notification whenever a watched key changes value. Widgets
 // implement it to re-evaluate the bindings that read that key.
-class DataObserver {
+class SILICA_API DataObserver {
 public:
     virtual ~DataObserver() = default;
     virtual void OnDataChanged(std::string_view key) = 0;
 };
 
-// Process-wide reactive state. The model layer writes through Set; every
+// Reactive state of the current Context. The model writes through Set; every
 // widget that bound an expression to a changed key gets OnDataChanged(key)
 // immediately, synchronously, on the writing thread.
 //
@@ -25,7 +26,7 @@ public:
 // or write the store again (a click script assigning several keys is a normal
 // case). Observers are held weakly: dropping a widget tree drops its
 // subscriptions with it.
-class DataStore {
+class SILICA_API DataStore {
 public:
     // Stores `value` and notifies observers when the value actually changed.
     static void Set(std::string key, Variant value);

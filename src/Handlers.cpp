@@ -1,22 +1,14 @@
 #include "silica/Handlers.h"
 
+#include "ContextState.h"
+
 #include <mutex>
-#include <unordered_map>
 #include <utility>
 
 namespace silica {
 namespace {
 
-struct HandlerRegistry {
-    std::mutex                                             mutex;
-    std::unordered_map<std::string, SilicaHandlers::ActionHandler> actions;
-    std::unordered_map<std::string, SilicaHandlers::ValueHandler>  values;
-};
-
-HandlerRegistry& registry() {
-    static HandlerRegistry instance;
-    return instance;
-}
+auto& registry() { return detail::current().handlers; }
 
 } // namespace
 

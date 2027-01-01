@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation.h"
+#include "Api.h"
 #include "SilNode.h"
 
 #include <cstddef>
@@ -56,7 +57,7 @@ struct SilDocument {
 //   }
 //
 // Definitions may appear before or after their use; UICompiler resolves them.
-class SilParser {
+class SILICA_API SilParser {
 public:
     explicit SilParser(std::string_view source);
 

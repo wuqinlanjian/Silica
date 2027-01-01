@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Style.h"
 
 #include <map>
@@ -10,7 +11,7 @@
 
 namespace silica {
 
-class SilicaWidget;
+class SILICA_API SilicaWidget;
 
 // CSS-style timing curves; t is the raw progress in 0..1.
 enum class Easing {
@@ -20,13 +21,13 @@ enum class Easing {
     EaseInOutSine,
 };
 
-float Ease(Easing easing, float t);
-bool  ParseEasing(std::string_view name, Easing& easing);
+SILICA_API float Ease(Easing easing, float t);
+SILICA_API bool  ParseEasing(std::string_view name, Easing& easing);
 
 // "0.3s", "300ms" or a bare number of seconds.
-std::optional<float> ParseSeconds(std::string_view text);
+SILICA_API std::optional<float> ParseSeconds(std::string_view text);
 
-Color LerpColor(Color const& from, Color const& to, float t);
+SILICA_API Color LerpColor(Color const& from, Color const& to, float t);
 
 // One `50% { opacity: .6; transform: scale(.95); }` block.
 struct KeyframeStep {
@@ -43,15 +44,15 @@ struct KeyframeSet {
 
 // The compiler publishes a document's @keyframes before the widgets are built;
 // an `animation: name duration infinite` property resolves against this table.
-void                       RegisterKeyframes(std::map<std::string, KeyframeSet> sets);
-std::optional<KeyframeSet> FindKeyframes(std::string_view name);
+SILICA_API void                       RegisterKeyframes(std::map<std::string, KeyframeSet> sets);
+SILICA_API std::optional<KeyframeSet> FindKeyframes(std::string_view name);
 
 // "background 0.3s ease-out"
 struct TransitionSpec {
     float  duration = .3f; // seconds
     Easing easing   = Easing::Linear;
 };
-bool ParseTransitionSpec(std::string_view text, std::string& prop, TransitionSpec& spec);
+SILICA_API bool ParseTransitionSpec(std::string_view text, std::string& prop, TransitionSpec& spec);
 
 // "@checked ? \"#6CC349\" : \"#33363C\""
 struct ConditionalValue {
@@ -59,7 +60,7 @@ struct ConditionalValue {
     std::string whenTrue;
     std::string whenFalse;
 };
-bool ParseConditional(std::string_view text, ConditionalValue& out);
+SILICA_API bool ParseConditional(std::string_view text, ConditionalValue& out);
 
 // Per-property animation state kept on the widget.
 struct ColorTrack {
@@ -93,6 +94,6 @@ struct DynamicRule {
 
 // Walks the tree depth-first and calls Tick(deltaTime) on every widget,
 // including the children of a ScrollView.
-void TickTree(SilicaWidget& root, float deltaTime);
+SILICA_API void TickTree(SilicaWidget& root, float deltaTime);
 
 } // namespace silica

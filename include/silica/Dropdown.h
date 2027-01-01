@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <functional>
@@ -14,7 +15,7 @@ namespace silica {
 // keeps the list above later siblings. Selecting collapses the list and reports
 // the index through onChange / the named handler; clicking elsewhere or losing
 // focus closes it too.
-class SilicaDropdown : public SilicaWidget {
+class SILICA_API SilicaDropdown : public SilicaWidget {
 public:
     SilicaDropdown();
 

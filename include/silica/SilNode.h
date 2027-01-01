@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Api.h"
+
 #include <map>
 #include <string>
 #include <string_view>
@@ -87,6 +89,6 @@ inline bool HasErrors(std::vector<SilDiagnostic> const& diagnostics) {
 }
 
 // "path.sil:12:5: error: expected ';'"
-std::string FormatDiagnostic(SilDiagnostic const& diagnostic, std::string_view origin);
+SILICA_API std::string FormatDiagnostic(SilDiagnostic const& diagnostic, std::string_view origin);
 
 } // namespace silica

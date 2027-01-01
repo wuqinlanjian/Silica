@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation.h"
+#include "Api.h"
 #include "DataContext.h"
 #include "DataStore.h"
 #include "Expression.h"
@@ -17,9 +18,9 @@ class MinecraftUIRenderContext;
 
 namespace silica {
 
-class Script;
+class SILICA_API Script;
 struct ScriptEvent;
-class SilicaWidget;
+class SILICA_API SilicaWidget;
 using WidgetPtr = std::shared_ptr<SilicaWidget>;
 
 // Coordinates are absolute GUI units, not parent-relative: a container writes
@@ -31,7 +32,7 @@ using WidgetPtr = std::shared_ptr<SilicaWidget>;
 //
 // Widgets also implement DataObserver: a property bound to `@name` subscribes
 // here and is re-applied when DataStore::Set changes one of its keys.
-class SilicaWidget : public std::enable_shared_from_this<SilicaWidget>, public DataObserver {
+class SILICA_API SilicaWidget : public std::enable_shared_from_this<SilicaWidget>, public DataObserver {
 public:
     virtual ~SilicaWidget() = default;
 
@@ -127,7 +128,7 @@ public:
         return false;
     }
 
-    // Keyboard hook for the globally focused widget. Returns true when the key
+    // Keyboard hook for the Context's focused widget. Returns true when the key
     // was consumed; otherwise the host falls back to its own shortcuts.
     virtual bool OnKeyDown(int keyCode) {
         (void)keyCode;
@@ -135,7 +136,7 @@ public:
     }
 
     // Focus hooks. Focusable widgets join the keyboard ring and take the
-    // global focus when clicked; OnFocusChanged is the only notification a
+    // Context's focus when clicked; OnFocusChanged is the only notification a
     // widget needs to implement.
     [[nodiscard]] virtual bool Focusable() const { return false; }
     virtual void              OnFocusChanged(bool isFocused) { (void)isFocused; }

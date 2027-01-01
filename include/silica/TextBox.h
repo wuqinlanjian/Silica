@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Widget.h"
 
 #include <functional>
@@ -11,7 +12,7 @@ namespace silica {
 // takes printable keys and Backspace, shows a caret at the end, and pushes the
 // text out through onChange / the named handler. Esc drops the focus, Enter
 // submits, and losing focus saves the final text.
-class SilicaTextBox : public SilicaWidget {
+class SILICA_API SilicaTextBox : public SilicaWidget {
 public:
     SilicaTextBox();
 

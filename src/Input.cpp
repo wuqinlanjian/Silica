@@ -1,5 +1,6 @@
 #include "silica/Input.h"
 
+#include "ContextState.h"
 #include "silica/Container.h"
 
 #include <functional>
@@ -26,10 +27,7 @@ void setHovered(SilicaWidget*& current, SilicaWidget* next) {
 
 } // namespace
 
-FocusManager& FocusManager::Get() {
-    static FocusManager instance;
-    return instance;
-}
+FocusManager& FocusManager::Get() { return detail::current().focus; }
 
 void FocusManager::Set(SilicaWidget* widget) {
     if (m_focused == widget) {

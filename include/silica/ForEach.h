@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "Container.h"
 #include "Expression.h"
 #include "SilNode.h"
@@ -24,7 +25,7 @@ class SilDataContext;
 //
 // The rows are ordinary children of the container, so the surrounding layout
 // (vertical by default) places them like hand-written widgets.
-class SilicaForEach : public SilicaContainer {
+class SILICA_API SilicaForEach : public SilicaContainer {
 public:
     using TemplateBuilder = std::function<std::vector<WidgetPtr>(
         std::shared_ptr<SilDataContext const> const& scope,

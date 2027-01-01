@@ -1,9 +1,12 @@
 {
     "name": "SilicaTest",
     "entry": "SilicaTest.dll",
-    "version": "0.1.0",
+    "version": "1.0.2",
     "type": "native",
     "platform": "client",
+    "dependencies": [
+        { "name": "Silica", "version": "1.0.2" }
+    ],
     "author": "Silica contributors",
-    "description": "Silica UI framework test harness: a demo panel of panels, labels and buttons; press P in gameplay"
+    "description": "Silica UI demo; press P in gameplay and F5 to reload the panel"
 }

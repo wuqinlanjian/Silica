@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Api.h"
 #include "SilNode.h"
 #include "Widget.h"
 
@@ -16,14 +17,14 @@ struct SilCompileResult {
     std::string                origin = "<sil>";
 
     bool        ok() const { return root != nullptr && !HasErrors(diagnostics); }
-    std::string Report() const; // one formatted diagnostic per line
+    SILICA_API std::string Report() const; // one formatted diagnostic per line
 };
 
 // Bridge between the declarative document and the C++ widget tree: parse, create
 // every node through WidgetFactory, apply all properties through ApplyProperty,
 // then mount children with AddChild. Unknown components or properties become
 // diagnostics instead of failures, so a typo never takes the game down.
-class UICompiler {
+class SILICA_API UICompiler {
 public:
     // The requested one-liner. For diagnostics use CompileDetailed.
     static WidgetPtr Compile(std::string_view silSource);
