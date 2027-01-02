@@ -223,6 +223,11 @@ protected:
     // unless they look like a box; containers call it before their children.
     void PaintSelf(MinecraftUIRenderContext& context);
 
+    // For widgets that draw content between the background (including under
+    // parts) and the border (including over parts).
+    void PaintBackground(MinecraftUIRenderContext& context, float alpha);
+    void PaintBorder(MinecraftUIRenderContext& context, float alpha);
+
     // Subscribes this widget to the given store keys, skipping duplicates and
     // names already covered by the injected data scope.
     void WatchKeys(std::vector<std::string> const& keys);

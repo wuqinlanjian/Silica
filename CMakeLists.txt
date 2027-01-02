@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Silica VERSION 1.0.2 LANGUAGES CXX)
+project(Silica VERSION 1.0.3 LANGUAGES CXX)
 
 # Keep the checked-in loader manifests usable without a configure step.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json" runtime_manifest)
@@ -150,6 +150,7 @@ add_library(silica_core OBJECT
     src/Label.cpp
     src/Panel.cpp
     src/Part.cpp
+    src/ProgressBar.cpp
     src/Property.cpp
     src/Runtime.cpp
     src/Script.cpp
@@ -218,6 +219,10 @@ if(SILICA_BUILD_TESTS)
     add_executable(sil_parser_test tests/ParserTest.cpp)
     target_link_libraries(sil_parser_test PRIVATE silica_host)
     add_test(NAME parser COMMAND sil_parser_test)
+
+    add_executable(sil_progress_test tests/ProgressBarTest.cpp)
+    target_link_libraries(sil_progress_test PRIVATE silica_host)
+    add_test(NAME progress_bar COMMAND sil_progress_test)
 
     add_executable(sil_file_test tests/FileFallbackTest.cpp)
     target_link_libraries(sil_file_test PRIVATE silica_host)

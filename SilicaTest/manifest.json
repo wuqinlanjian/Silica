@@ -1,11 +1,11 @@
 {
     "name": "SilicaTest",
     "entry": "SilicaTest.dll",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "type": "native",
     "platform": "client",
     "dependencies": [
-        { "name": "Silica", "version": "1.0.2" }
+        { "name": "Silica", "version": "1.0.3" }
     ],
     "author": "Silica contributors",
     "description": "Silica UI demo; press P in gameplay and F5 to reload the panel"

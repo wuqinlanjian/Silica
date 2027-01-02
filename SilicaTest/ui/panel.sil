@@ -1,6 +1,6 @@
 // 光影包选择界面的 1:1 复刻：308 宽的居中列、18 高的列表行、贴底的按钮组。
-// 示例光影包名称全部写成本文件的 $pack_XX 变量；TestOverlay.cpp 只发布
-// view_w / view_h，并初始化 selected_pack / shaders_on。
+// 示例光影包名称全部写成本文件的 $pack_XX 变量；TestOverlay.cpp 发布视口尺寸、
+// 模拟应用进度，并初始化 selected_pack / shaders_on。
 // UI 阶段拿不到世界画面，做不到真模糊：宿主铺一层半透明遮罩，这里再把选择区
 // 压深一档，用上下两条分隔线与内阴影线勾出凹槽。
 
@@ -149,11 +149,30 @@ Container {
                 text-align: center;
             }
 
-            Container {
-                name: button_gap;
+            // 利用原有的 55 单位空白；按“应用”后由宿主模拟两秒的任务。
+            Label {
+                name: apply_caption;
+                text: "应用进度（演示）  {{@apply_progress}}%";
                 width: 0;
-                height: 55;
-                background: transparent;
+                height: 11;
+                margin-top: 13;
+                font-size: 0.8;
+                text-align: center;
+                color: #DDDDDD;
+            }
+
+            ProgressBar {
+                name: apply_meter;
+                width: 308;
+                height: 6;
+                margin-top: 4;
+                margin-bottom: 21;
+                min: 0;
+                max: 100;
+                value: @apply_progress;
+                track-color: #00000080;
+                fill-color: #6CC349;
+                border-radius: 3;
             }
 
             Container {

@@ -25,6 +25,11 @@ static std::shared_ptr<SilicaContainer> buildDemoTree() {
     panel->height = 120.f;
     panel->style  = UIStyle::Outline();
 
+    auto progress = std::make_shared<SilicaProgressBar>();
+    progress->max = 8.f;
+    progress->SetValue(3.f);
+    root->Add(progress);
+
     auto button = std::make_shared<SilicaButton>();
     button->ApplyProperty("text", "确定");
     button->ApplyProperty("background", "#4CAF50");

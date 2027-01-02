@@ -9,6 +9,7 @@
 #include "Input.h"
 #include "Label.h"
 #include "Panel.h"
+#include "ProgressBar.h"
 #include "Property.h"
 #include "Renderer.h"
 #include "Runtime.h"

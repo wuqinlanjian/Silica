@@ -1,12 +1,12 @@
 format = 4
 id = "github.com/wuqinlanjian/Silica"
-version = "1.0.2"
+version = "1.0.3"
 
 [info]
 name = "Silica"
 description = "Shared declarative UI runtime for LeviLamina client mods on Minecraft Bedrock for Windows."
 tags = ["library"]
-logo = "https://raw.githubusercontent.com/wuqinlanjian/Silica/v1.0.2/SilicaTest/ui/logo.png"
+logo = "https://raw.githubusercontent.com/wuqinlanjian/Silica/v1.0.3/SilicaTest/ui/logo.png"
 
 [[variants.""]]
 side = "client"

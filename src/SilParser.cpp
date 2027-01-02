@@ -685,13 +685,18 @@ void SilParser::ParseProperty(SilNode& node, bool allowScripts) {
     }
 
     std::vector<Token> values;
+    int pendingQuestions = 0;
     while (!Check(TokenKind::End)) {
         if (Check(TokenKind::Semicolon)) {
             Advance();
             break;
         }
         if (Check(TokenKind::RBrace)) break;
-        if (Check(TokenKind::Identifier) && Peek(1).kind == TokenKind::Colon) {
+        // In `value: @ready ? @done : 0`, the identifier before ':' is
+        // part of the expression, not a new property missing its separator.
+        if (Check(TokenKind::Question)) ++pendingQuestions;
+        if (Check(TokenKind::Colon) && pendingQuestions > 0) --pendingQuestions;
+        if (pendingQuestions == 0 && Check(TokenKind::Identifier) && Peek(1).kind == TokenKind::Colon) {
             ErrorHere("missing ';' after property " + Quoted(key.text));
             break;
         }

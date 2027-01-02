@@ -496,6 +496,7 @@ Container {
         silica::DataStore::Set("view_h", 419.0);
         silica::DataStore::Set("selected_pack", std::string("photon_v1.4.zip"));
         silica::DataStore::Set("shaders_on", true);
+        silica::DataStore::Set("apply_progress", 0);
 
         auto panelResult = silica::UICompiler::CompileFile(std::filesystem::absolute(panelPath).string());
         auto panel       = panelResult.root;
@@ -605,6 +606,13 @@ Container {
 
         auto hint = std::dynamic_pointer_cast<silica::SilicaLabel>(silica::FindByName(panel, "drop_hint"));
         check(hint && hint->text == "+ 拖放光影包至此以添加", "the drop hint sits under the list");
+
+        auto meter = std::dynamic_pointer_cast<silica::SilicaProgressBar>(silica::FindByName(panel, "apply_meter"));
+        auto caption = std::dynamic_pointer_cast<silica::SilicaLabel>(silica::FindByName(panel, "apply_caption"));
+        check(meter && meter->Fraction() == 0.f && meter->width == 308.f, "the demo progress bar starts empty");
+        silica::DataStore::Set("apply_progress", 75);
+        check(meter && meter->Fraction() == .75f && caption && caption->text.ends_with("75%"),
+              "the demo bar and percentage follow the same progress update");
 
         auto openFolder =
             std::dynamic_pointer_cast<silica::SilicaButton>(silica::FindByName(panel, "open_folder"));

@@ -1,16 +1,16 @@
 [简体中文](README.md) | English
 
-# Silica 1.0.2
+# Silica 1.0.3
 
 Silica is a declarative UI framework for [LeviLamina](https://github.com/LiteLDev/LeviLamina) client mods in Minecraft Bedrock Edition on Windows x64.
 
 The `.sil` format defines layouts, widget styles, and event bindings. Silica builds the widget tree, computes its layout, and draws the widgets using the game's fonts and textures. Mods use the C++ API to supply the render context, update data, and handle UI events.
 
-[Documentation](https://silica.feather.qzz.io/en/) · [Release](https://github.com/wuqinlanjian/Silica/releases/tag/v1.0.2) · [Sample mod](SilicaTest/)
+[Documentation](https://silica.feather.qzz.io/en/) · [Release](https://github.com/wuqinlanjian/Silica/releases/tag/v1.0.3) · [Sample mod](SilicaTest/)
 
 ## Features
 
-- **Layout and widgets:** Horizontal and vertical layouts with built-in buttons, text boxes, sliders, dropdowns, scroll views, and other controls.
+- **Layout and widgets:** Horizontal and vertical layouts with built-in buttons, text boxes, sliders, progress bars, dropdowns, scroll views, and other controls.
 - **Data binding:** Expressions reference `DataStore` entries using `@key`. Changes to an entry update the associated widget properties automatically.
 - **Event handling:** Events can run inline scripts or invoke named C++ callbacks registered by the mod.
 - **Components and styles:** Parameterized components, slots, style inheritance, and lists generated from arrays.
@@ -32,21 +32,44 @@ Button {
 
 The button's `text` property is bound to `@shaders_on`. The `onClick` script toggles the value, which updates the label. The mod can also update the same value from C++ with `silica::DataStore::Set("shaders_on", true)`.
 
+### Native progress bar (new in 1.0.3)
+
+Use `ProgressBar` to display task progress. It reads data without handling drags or keyboard input. Use `Slider` instead if players should be able to change the value.
+
+```sil
+ProgressBar {
+    width: 308;
+    height: 6;
+    min: 0;
+    max: 100;
+    value: @apply_progress;
+    track-color: #00000080;
+    fill-color: #6CC349;
+    border-radius: 3;
+}
+```
+
+Calling `silica::DataStore::Set("apply_progress", 75)` in the mod's UI context fills three quarters of the bar. To show the percentage alongside it, set a `Label`'s `text` to `"{{@apply_progress}}%"`.
+
+- `min`, `max`, and `value` default to `0`, `100`, and `0`. All three support bindings. The bar clamps the displayed fraction to 0–100% without changing the input. If `max <= min`, the track stays empty.
+- `direction` accepts `right` (default), `left`, `up`, or `down`. Set `track-color` for the background and `fill-color` for the completed portion. Both accept solid colors and `linear-gradient(...)`.
+- In C++, construct a [SilicaProgressBar](include/silica/ProgressBar.h), call `SetValue()` to update it, and use `Fraction()` to read the displayed fraction from 0 to 1.
+
 ## Installation
 
-Silica requires a Minecraft Bedrock client with LeviLamina installed on Windows x64. The [release page](https://github.com/wuqinlanjian/Silica/releases/tag/v1.0.2) provides three separate archives:
+Silica requires a Minecraft Bedrock client with LeviLamina installed on Windows x64. The [release page](https://github.com/wuqinlanjian/Silica/releases/tag/v1.0.3) provides three separate archives:
 
 | Component | Description | Extraction directory |
 | --- | --- | --- |
-| [Silica](https://github.com/wuqinlanjian/Silica/releases/download/v1.0.2/Silica-1.0.2-windows-x64.zip) | Shared runtime mod | The instance's `mods/` directory |
-| [SilicaTest](https://github.com/wuqinlanjian/Silica/releases/download/v1.0.2/SilicaTest-1.0.2-windows-x64.zip) | Optional sample mod requiring Silica | The instance's `mods/` directory |
-| [Silica SDK](https://github.com/wuqinlanjian/Silica/releases/download/v1.0.2/Silica-SDK-1.0.2-windows-x64.zip) | Headers, import library, and CMake configuration | Outside the game directory |
+| [Silica](https://github.com/wuqinlanjian/Silica/releases/download/v1.0.3/Silica-1.0.3-windows-x64.zip) | Shared runtime mod | The instance's `mods/` directory |
+| [SilicaTest](https://github.com/wuqinlanjian/Silica/releases/download/v1.0.3/SilicaTest-1.0.3-windows-x64.zip) | Optional sample mod requiring Silica | The instance's `mods/` directory |
+| [Silica SDK](https://github.com/wuqinlanjian/Silica/releases/download/v1.0.3/Silica-SDK-1.0.3-windows-x64.zip) | Headers, import library, and CMake configuration | Outside the game directory |
 
 Only the runtime is required to run mods that depend on Silica. Extract the archive so that `mods/Silica/Silica.dll` and `mods/Silica/manifest.json` are in place. LeviLamina loads Silica on demand. A single installation serves all mods in the same instance.
 
 ### Sample mod
 
-SilicaTest demonstrates scrolling, selection state, and event handling in a shader pack selection panel. The list uses sample data and does not load shader packs.
+SilicaTest demonstrates scrolling, selection state, and event handling in a shader pack selection panel. Click **应用** (Apply) to run a two-second simulation. The bar and percentage update together. Click again to restart. The demo does not load shader packs.
 
 In a world, press **P** to open the panel and **Esc** to close it. After editing `mods/SilicaTest/ui/panel.sil`, press **F5** while the panel is open to reload the UI without recompiling the mod. If the reload fails, Silica retains the last working UI. SilicaTest writes diagnostics to `mods/SilicaTest/SilicaTest.log`.
 
@@ -58,14 +81,14 @@ Add the following entry to the `dependencies` array in the mod's `manifest.json`
 
 ```json
 {
-  "dependencies": [{ "name": "Silica", "version": "1.0.2" }]
+  "dependencies": [{ "name": "Silica", "version": "1.0.3" }]
 }
 ```
 
 Set `-DSilica_DIR=<extraction-path>/sdk` to the directory containing `SilicaConfig.cmake`. Link the mod target (`MyMod` in this example) against `Silica::Silica`:
 
 ```cmake
-find_package(Silica 1.0.2 EXACT CONFIG REQUIRED)
+find_package(Silica 1.0.3 EXACT CONFIG REQUIRED)
 target_link_libraries(MyMod PRIVATE Silica::Silica)
 ```
 
@@ -141,9 +164,9 @@ cmake --install build --prefix build/release
 
 The three paths point to the LeviLamina checkout (`src/` and `src-client/`), the client SDK (`include/` and `LeviLamina.lib`), and the xmake package cache (`fmt.lib` and other dependencies). To save these paths locally, inherit the [windows-clang-cl preset](CMakePresets.json) in `CMakeUserPresets.json`.
 
-The default build includes the runtime and tests. `-DSILICA_BUILD_SILICATEST=ON` adds the sample mod. `ctest` checks parsing, fallback loading, and context isolation across mods without launching Minecraft.
+The default build includes the runtime and tests. `-DSILICA_BUILD_SILICATEST=ON` adds the sample mod. `ctest` checks parsing, progress bar bindings and draw calls, fallback loading, and context isolation across mods without launching Minecraft.
 
-The install step stages the files in `build/release/` without modifying the game directory. Run `cpack --config build/CPackConfig.cmake` to create separate ZIP archives for the runtime, SDK, and sample mod (if enabled) under `build/packages/1.0.2/`.
+The install step stages the files in `build/release/` without modifying the game directory. Run `cpack --config build/CPackConfig.cmake` to create separate ZIP archives for the runtime, SDK, and sample mod (if enabled) under `build/packages/1.0.3/`.
 
 ## Documentation
 

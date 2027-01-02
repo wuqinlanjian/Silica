@@ -993,9 +993,14 @@ void SilicaWidget::SampleKeyframes(float progress) {
 }
 
 void SilicaWidget::PaintSelf(MinecraftUIRenderContext& context) {
+    float const alpha = PaintAlpha();
+    PaintBackground(context, alpha);
+    PaintBorder(context, alpha);
+}
+
+void SilicaWidget::PaintBackground(MinecraftUIRenderContext& context, float alpha) {
     PaintParts(context, true);
 
-    float const alpha = PaintAlpha();
     if (style.shadow) {
         DrawShadow(context, x, y, width, height, style.radius, *style.shadow, alpha);
     }
@@ -1010,7 +1015,9 @@ void SilicaWidget::PaintSelf(MinecraftUIRenderContext& context) {
     } else {
         FillRect(context, x, y, width, height, StateFill().ScaleAlpha(alpha));
     }
+}
 
+void SilicaWidget::PaintBorder(MinecraftUIRenderContext& context, float alpha) {
     bool drewBorderImage = false;
     if (style.borderImage && !style.borderImage->src.empty()) {
         drewBorderImage = DrawNineSlice(

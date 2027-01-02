@@ -84,6 +84,7 @@ std::shared_ptr<SilicaScrollView> g_scroller;
 FocusRing     g_focus;
 PointerRouter g_pointer;
 int           g_theme = 0;
+float         g_applyProgress = -1.f; // idle until Apply starts the simulated job
 
 constexpr float kThemeOpacity[] = {1.f, .78f, .55f};
 
@@ -309,14 +310,13 @@ void openPanel() {
     logLine("[ui] opened (native screen, %zu focusable(s))", g_focus.Size());
 }
 
-// Initial values for panel.sil. The pack names live in the document; only the
-// selection and the toggle are seeded here. The Has guard keeps an F5 reload
-// from resetting state the click scripts already changed.
+// Initial values for panel.sil. Keep selection, toggle and progress on F5.
 void seedDemoData() {
     if (!silica::DataStore::Has("selected_pack")) {
         silica::DataStore::Set("selected_pack", std::string("photon_v1.4.zip"));
     }
     if (!silica::DataStore::Has("shaders_on")) silica::DataStore::Set("shaders_on", true);
+    if (!silica::DataStore::Has("apply_progress")) silica::DataStore::Set("apply_progress", 0);
 }
 
 void reloadPanel() {
@@ -519,6 +519,12 @@ void drawPanel(MinecraftUIRenderContext& context, ScreenView& view) {
     float const   deltaTime =
         lastFrame < 0.0 ? 0.f : static_cast<float>(std::min(now - lastFrame, .1));
     lastFrame = now;
+    // Drive both the meter and its label on the UI thread, without loading a pack.
+    if (g_applyProgress >= 0.f && g_applyProgress < 100.f) {
+        g_applyProgress = std::min(100.f, g_applyProgress + 50.f * deltaTime);
+        silica::DataStore::Set("apply_progress", static_cast<int>(g_applyProgress));
+        if (g_applyProgress == 100.f) setStatus("设置已应用");
+    }
     silica::TickTree(*g_root, deltaTime);
 
     g_root->Update();
@@ -865,8 +871,9 @@ bool startOverlay() {
     SilicaHandlers::Register("close_panel", [] { closePanel(true, "按钮"); });
     SilicaHandlers::Register("apply_settings", [] {
         std::lock_guard<std::recursive_mutex> lock(g_mutex);
-        setStatus("设置已应用");
-        logLine("[ui] settings applied");
+        g_applyProgress = 0.f;
+        silica::DataStore::Set("apply_progress", 0);
+        logLine("[ui] simulating settings progress");
     });
     SilicaHandlers::Register("open_folder", [] { logLine("[ui] open shader pack folder"); });
     SilicaHandlers::Register("shader_settings", [] { logLine("[ui] shader pack settings"); });

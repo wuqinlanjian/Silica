@@ -10,6 +10,7 @@
 #include "silica/Label.h"
 #include "silica/Panel.h"
 #include "silica/Part.h"
+#include "silica/ProgressBar.h"
 #include "silica/Property.h"
 #include "silica/ScrollView.h"
 #include "silica/Slider.h"
@@ -93,6 +94,8 @@ void WidgetFactory::RegisterBuiltins() {
         add("Scroll", [] { return std::make_shared<SilicaScrollView>(); });
         add("Checkbox", [] { return std::make_shared<SilicaCheckbox>(); });
         add("Slider", [] { return std::make_shared<SilicaSlider>(); });
+        add("ProgressBar", [] { return std::make_shared<SilicaProgressBar>(); });
+        add("Progress", [] { return std::make_shared<SilicaProgressBar>(); });
         add("TextBox", [] { return std::make_shared<SilicaTextBox>(); });
         add("TextInput", [] { return std::make_shared<SilicaTextBox>(); });
         add("Input", [] { return std::make_shared<SilicaTextBox>(); });

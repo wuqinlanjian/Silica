@@ -158,6 +158,29 @@ void testReactive() {
     }
 }
 
+void testProgressBar() {
+    SilParser parser(R"(
+        ProgressBar {
+            min: -2.5; max: @total;
+            value: @ready ? @paused ? @saved : @done : 0;
+            fill-color: #6CC349; track-color: #00000080;
+        }
+    )");
+    auto const doc = parser.Parse();
+    check(doc.diagnostics.empty() && doc.roots.size() == 1, "progress bar parses cleanly");
+    if (doc.roots.empty()) return;
+    auto const& bar = doc.roots.front();
+    check(bar.type == "ProgressBar" && bar.props.at("min") == "-2.5", "progress type and numeric bound");
+    check(bar.props.at("fill-color") == "#6CC349" && bar.props.at("track-color") == "#00000080",
+          "progress colors are literals");
+    check(bar.bindings.at("max") == "@total" && bar.bindings.at("value") == "@ready ? @paused ? @saved : @done : 0",
+          "nested bound ternaries preserve identifiers before colons");
+
+    auto bad = SilParser("ProgressBar { value: @ready ? @done : 0 max: 10; }").Parse();
+    check(!bad.ok() && bad.roots.size() == 1 && bad.roots[0].props.contains("max"),
+          "missing semicolons are still diagnosed and recovered after a ternary");
+}
+
 void testForEach() {
     constexpr char kList[] =
         "Container {\n"
@@ -367,6 +390,7 @@ void testValues() {
 int main() {
     testSample();
     testReactive();
+    testProgressBar();
     testForEach();
     testDefinitions();
     testRecovery();
